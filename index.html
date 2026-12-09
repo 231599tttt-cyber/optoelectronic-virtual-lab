@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光电器件虚拟实验台</title>
+<meta name="claude:search" content="光电器件测试实验（22号）的交互式 3D 虚拟实验台：光敏三极管与 PIN 光电二极管特性实验。可在仿真实验台上插器件、按步骤接线、开电源、调电压和光照、切换万用表量程并记录数据，实时生成特性曲线和记录表。外观像真实实验室：木纹台面、防静电垫、面包板、直流稳压电源、数字万用表和台灯。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 实验室操作台，冷静、精确，像一台真仪器的控制面板。
+   IDEA: 实验台照片 + 仪器前面板：左边是接线步骤卡，中间是台面，右边是仪器旋钮区。
+   PICTURE: 3D 实验台本身占据首屏中央，读数和曲线跟着动。
+   COLOUR and TYPE: 浅灰面板 + 万用表黄做强调 + 电源红；Noto Sans SC，读数用 Share Tech Mono。
+   LAYOUT: 三栏工作台（步骤 | 3D | 控件），下方曲线与记录表。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e9e4,#121517);--panel:light-dark(#f8f9f6,#1b2023);--panel2:light-dark(#eef0eb,#22282b);
+--ink:light-dark(#1a1f22,#e5e8e3);--mute:light-dark(#5b646a,#9aa4a9);--line:light-dark(#d3d8d0,#2e3539);
+--acc:#e2a900;--accink:light-dark(#7a5a00,#f2c84b);--red:#c8321e;--ok:light-dark(#17804a,#3fcf7f);--sel:#1fa8e0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{margin:0;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:20px;padding:12px 18px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top h1{font-size:20px;line-height:1.2}
+.top p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.tabs{margin-left:auto;display:flex;gap:6px;background:var(--panel2);padding:4px;border-radius:10px;border:1px solid var(--line)}
+.tab{border:0;background:transparent;padding:8px 16px;border-radius:7px;font-weight:500;min-height:38px}
+.tab.on{background:var(--ink);color:var(--panel)}
+.tab:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+.honest{margin:0;padding:7px 18px;font-size:13px;background:light-dark(#fff6d8,#2a2410);color:light-dark(#5a4500,#e8d28a);border-bottom:1px solid light-dark(#efdc9c,#3b3214)}
+.honest b{font-weight:700}
+</style>
+<header class="top">
+  <div>
+    <h1>光电器件测试实验（22号）· 3D 虚拟实验台</h1>
+    <p>先在这里练熟摆器件、接线和测量流程，再进实验室动手。</p>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="实验切换">
+    <button class="tab on" id="tab1" data-exp="1" role="tab" aria-selected="true">实验一 · 光敏三极管</button>
+    <button class="tab" id="tab2" data-exp="2" role="tab" aria-selected="false">实验二 · PIN 光电二极管</button>
+  </nav>
+</header>
+<p class="honest"><b>说明：</b>曲线由典型参数模型算出，是教科书形状的示意；写报告时数据以 Multisim 仿真和实验室实测为准。Multisim 中光敏三极管用 2N2222A、以基极电流代替光照；PIN 管用 TEMD1000，光输入端接电压源代表光强。</p>
+
+<style>
+.bench{display:grid;grid-template-columns:300px minmax(0,1fr) 336px;height:calc(100vh - 106px);min-height:660px;max-height:960px}
+.side{overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.card h3{font-size:14px;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.card h3 .r{margin-left:auto;font-weight:500;color:var(--mute);font-size:12px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.b{border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:6px 10px;min-height:34px;font-size:13px;transition:background .12s,transform .08s}
+.b:hover{background:light-dark(#e2e6df,#2b3236)}
+.b:active{transform:translateY(1px)}
+.b.pri{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.b.acc{background:var(--acc);border-color:#c99600;color:#1a1400;font-weight:500}
+.b.warn{color:var(--red)}
+.b.on{background:var(--sel);color:#fff;border-color:var(--sel)}
+.b:disabled{opacity:.45;cursor:not-allowed}
+#sch{width:100%;height:auto;display:block}
+#sch text{font-size:11px;fill:var(--ink);font-family:inherit}
+#sch .w{stroke:var(--ink);stroke-width:1.6;fill:none}
+#sch .s{stroke:var(--ink);stroke-width:1.6;fill:var(--panel)}
+#sch .lt{stroke:#d79a00;stroke-width:1.5;fill:none}
+#sch .hl{stroke:var(--sel);stroke-width:3}
+.schnote{font-size:12px;color:var(--mute);margin:6px 0 0}
+#steps{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+#steps li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:7px;align-items:start;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);cursor:pointer;font-size:12.5px;line-height:1.45}
+#steps li:hover{border-color:var(--mute)}
+#steps li.sel{border-color:var(--sel);box-shadow:0 0 0 2px color-mix(in srgb,var(--sel) 35%,transparent)}
+#steps li.done .n{background:var(--ok);color:#fff;border-color:var(--ok)}
+#steps .n{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--mute);display:grid;place-items:center;font-size:11px;font-weight:700}
+#steps .tg{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:3px 8px;font-size:12px;white-space:nowrap;min-height:28px}
+#steps li.done .tg{color:var(--red)}
+.prog{height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;background:var(--ok);width:0;transition:width .25s}
+</style>
+<main class="bench">
+  <aside class="side" id="left">
+    <div class="card">
+      <h3>电路原理图 <span class="r" id="schTitle">实验一</span></h3>
+      <svg id="sch" viewBox="0 0 280 175" role="img" aria-label="电路原理图"></svg>
+      <p class="schnote" id="schNote"></p>
+    </div>
+    <div class="card">
+      <h3>接线步骤 <span class="r" id="progTxt">0 / 10</span></h3>
+      <div class="btns">
+        <button class="b acc" id="autoWire">一键正确接线</button>
+        <button class="b" id="unwire">全部拆除</button>
+      </div>
+      <div class="prog"><i id="progBar"></i></div>
+      <ol id="steps"></ol>
+      <p class="schnote">点步骤文字：台上对应器件和导线发光（没接的线显示为半透明蓝色“预览”）。点右边按钮接上或拆下。</p>
+    </div>
+  </aside>
+
+<style>
+#stage{position:relative;overflow:hidden;background:#1c2023;isolation:isolate}
+#stage canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:#cfd6d9;z-index:1;font-size:14px;text-align:center;padding:20px}
+.views{position:absolute;top:10px;right:10px;z-index:5;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;pointer-events:auto}
+.views .b{background:rgba(20,24,27,.78);color:#e8ecee;border-color:rgba(255,255,255,.18);backdrop-filter:blur(4px)}
+.views .b.on{background:var(--sel);border-color:var(--sel)}
+#hud{position:absolute;top:10px;left:10px;z-index:4;pointer-events:none;background:rgba(14,17,19,.78);color:#e6eaec;border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:8px 11px;font-size:12.5px;line-height:1.55;max-width:min(380px,calc(100% - 340px));backdrop-filter:blur(4px)}
+#hud .k{color:#9fb0b8}
+#hud .v{font-family:"Share Tech Mono",ui-monospace,monospace;font-size:14px}
+#hud .st{font-weight:700}
+#hud .ok{color:#59e08f}#hud .bad{color:#ff8a72}#hud .wn{color:#ffd166}
+#hud ul{margin:4px 0 0;padding-left:16px}
+.hint{position:absolute;left:10px;bottom:10px;z-index:4;pointer-events:none;color:#c6cfd3;font-size:12px;background:rgba(14,17,19,.6);padding:5px 9px;border-radius:7px}
+#tip3d{position:absolute;z-index:6;pointer-events:none;background:#0e1113;color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.2);display:none;white-space:nowrap}
+</style>
+  <section id="stage" aria-label="3D 实验台">
+    <div id="load">正在加载 3D 实验台…</div>
+    <div class="views" role="group" aria-label="视角">
+      <button class="b on" data-view="default">斜侧视角</button>
+      <button class="b" data-view="front">正面</button>
+      <button class="b" data-view="top">俯视</button>
+      <button class="b" data-view="close">器件特写</button>
+      <button class="b" data-view="meters">仪表特写</button>
+      <button class="b" data-view="psu">电源特写</button>
+    </div>
+    <div id="hud"></div>
+    <div class="hint">左键拖动旋转 · 右键拖动平移 · 滚轮缩放 · 台上的开关、旋钮、量程盘、按键都能直接点（Shift+点击反向；鼠标停在电压旋钮上滚轮可微调）</div>
+    <div id="tip3d"></div>
+  </section>
+
+<style>
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rocker{width:46px;height:56px;border-radius:7px;border:2px solid #222;background:linear-gradient(#3a3e41,#2a2d30);padding:3px;display:flex;flex-direction:column;gap:2px}
+.rocker span{flex:1;display:grid;place-items:center;border-radius:4px;font-weight:700;font-size:13px;color:#ddd;background:#b8261a;transition:background .12s,box-shadow .12s}
+.rocker[aria-pressed=true] span:first-child{background:#7d160d;box-shadow:inset 0 3px 6px rgba(0,0,0,.6)}
+.rocker[aria-pressed=false] span:last-child{background:#7d160d;box-shadow:inset 0 3px 6px rgba(0,0,0,.6)}
+.rocker.nudge{animation:nudge 1.1s ease-in-out infinite}@keyframes nudge{50%{box-shadow:0 0 0 5px rgba(31,168,224,.55)}}
+.led{width:13px;height:13px;border-radius:50%;background:#30402f;box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
+.led.on{background:#46ff7c;box-shadow:0 0 10px #46ff7c}
+.led.cc{background:#ff4b3a;box-shadow:0 0 10px #ff4b3a}
+.psuro{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.seg{font-family:"Share Tech Mono",ui-monospace,monospace;font-size:24px;text-align:right;padding:4px 9px;border-radius:6px;background:#140606;color:#ff3b22;letter-spacing:1px;white-space:nowrap}
+.seg.g{background:#04130a;color:#3dff7a}
+.seg small{font-size:13px;opacity:.7;margin-left:4px}
+.seg.off{color:#3a1410}.seg.g.off{color:#0f3018}
+.lab{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin-top:8px}
+.lab output{font-family:"Share Tech Mono",ui-monospace,monospace;font-size:17px;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--acc);height:26px;cursor:pointer}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mt{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px}
+.mt .t{font-size:12px;font-weight:700;margin-bottom:5px}
+.lcd{font-family:"Share Tech Mono",ui-monospace,monospace;background:linear-gradient(#bac4a8,#a8b395);color:#1b2018;border-radius:5px;padding:3px 7px;font-size:22px;text-align:right;height:38px;white-space:nowrap;overflow:hidden;position:relative}
+.lcd.bl{background:linear-gradient(#b9f0c7,#94dba8);box-shadow:0 0 8px rgba(120,255,160,.5)}
+.lcd small{font-size:12px;margin-left:3px}
+.lcd .hd{position:absolute;left:5px;top:2px;font-size:10px}
+.mt select{width:100%;margin-top:6px;padding:5px;border-radius:6px;border:1px solid var(--line);background:var(--panel);min-height:32px;font-size:13px}
+.mt .btns{margin-top:6px}
+.mt .btns .b{flex:1;padding:4px 6px;min-height:30px;font-size:12px}
+.presets{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.presets .b{padding:3px 8px;min-height:30px;font-size:12px}
+</style>
+  <aside class="side" id="right">
+    <div class="card">
+      <h3>直流稳压电源 <span class="r" id="psuState">输出关闭</span></h3>
+      <div class="row">
+        <button class="rocker" id="pwr" aria-pressed="false" aria-label="电源开关"><span>I</span><span>O</span></button>
+        <div>
+          <div class="row"><span class="led" id="pwrLed"></span><span id="pwrTxt" style="font-weight:700">电源：关</span></div>
+          <div class="row" style="margin-top:4px;font-size:12px;color:var(--mute)"><span class="led" id="cvLed" style="width:10px;height:10px"></span>CV <span class="led" id="ccLed" style="width:10px;height:10px"></span>CC</div>
+        </div>
+      </div>
+      <div class="psuro"><div class="seg off" id="psuV">--.--<small>V</small></div><div class="seg g off" id="psuA">-.---<small>A</small></div></div>
+      <div class="lab"><span id="vLabel">输出电压 VCC</span><output id="vOut">5.00 V</output></div>
+      <input type="range" id="vset" min="0" max="10" step="0.01" value="5" aria-label="电源电压">
+      <div class="btns">
+        <button class="b" data-dv="-1">−1 V</button><button class="b" data-dv="-0.1">−0.1</button><button class="b" data-dv="0.1">+0.1</button><button class="b" data-dv="1">+1 V</button>
+      </div>
+      <div class="seg2" id="polBox" hidden>
+        <button class="b on" data-pol="rev">反偏（+ 经电阻接阴极）</button>
+        <button class="b" data-pol="fwd">正偏（两根电源引线对调）</button>
+      </div>
+      <div class="row" style="margin-top:8px;font-size:13px">限流旋钮 <button class="b" id="ilimBtn">0.100 A</button><span style="color:var(--mute);font-size:12px">点击切换档位</span></div>
+    </div>
+
+    <div class="card">
+      <h3>光源（台灯） <span class="r" id="lampState">开</span></h3>
+      <div class="row"><button class="b on" id="lampBtn">台灯：开</button><span style="font-size:12px;color:var(--mute)">也可点台灯底座上的按钮</span></div>
+      <div class="lab"><span>器件处光照度 E</span><output id="eOut">1000 lx</output></div>
+      <input type="range" id="eset" min="0" max="2000" step="10" value="1000" aria-label="光照度">
+      <div class="presets" id="ePresets"></div>
+    </div>
+
+    <div class="card">
+      <h3>数字万用表</h3>
+      <div class="meters">
+        <div class="mt"><div class="t">左表 · 当电流表</div><div class="lcd" id="lcdA"></div>
+          <select id="dialA" aria-label="左表量程"></select>
+          <div class="btns"><button class="b" id="holdA">HOLD</button><button class="b" id="blA">背光</button></div></div>
+        <div class="mt"><div class="t">右表 · 当电压表</div><div class="lcd" id="lcdV"></div>
+          <select id="dialV" aria-label="右表量程"></select>
+          <div class="btns"><button class="b" id="holdV">HOLD</button><button class="b" id="blV">背光</button></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>数据记录 <span class="r" id="recCount">0 条</span></h3>
+      <div class="btns">
+        <button class="b pri" id="recBtn">记录数据点</button>
+        <button class="b warn" id="clrBtn">清空记录</button>
+      </div>
+      <div class="btns" style="margin-top:6px">
+        <button class="b" id="sweepV">自动扫电压（当前光照）</button>
+        <button class="b" id="sweepE">自动扫光照（当前电压）</button>
+      </div>
+      <p class="schnote">记录的是两块表的<b>显示值</b>（和你在实验室抄表一样），超量程 OL 或表没接时记不了。</p>
+    </div>
+  </aside>
+</main>
+
+<style>
+.lower{padding:16px 18px 28px;display:flex;flex-direction:column;gap:14px}
+.charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.chartc{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.chartc h2{font-size:16px;line-height:1.3}
+.chartc .sub{font-size:12.5px;color:var(--mute);margin:2px 0 6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin-bottom:4px}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.legend .dot{width:9px;height:9px;border-radius:50%;background:var(--ink);border:2px solid var(--panel);box-shadow:0 0 0 1px var(--ink)}
+.legend .op{width:10px;height:10px;border-radius:50%;border:2px solid var(--red);background:transparent}
+.fig{position:relative;height:320px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.ctip{position:absolute;pointer-events:none;background:var(--ink);color:var(--panel);font-size:12px;padding:5px 8px;border-radius:6px;display:none;white-space:nowrap;z-index:2;line-height:1.45}
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+.scroll{overflow-x:auto;max-height:340px;overflow-y:auto;margin-top:8px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel2);font-weight:500;color:var(--mute)}
+td:first-child,th:first-child{text-align:center}
+td .x{border:0;background:transparent;color:var(--red);font-size:15px;padding:0 6px;min-height:26px}
+.empty td{text-align:center;color:var(--mute);padding:18px}
+#csvBox{width:100%;height:110px;margin-top:8px;font:12px/1.4 ui-monospace,monospace}
+.tasks ol,.tasks ul{margin:6px 0 0;padding-left:20px;font-size:13px}
+.tasks li{margin-bottom:4px}
+.tasks h4{margin:10px 0 0;font-size:13px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:100;background:#15191b;color:#fff;padding:10px 16px;border-radius:9px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35);opacity:0;transition:opacity .2s;pointer-events:none;max-width:min(680px,90vw)}
+#toast.show{opacity:1}
+#toast.bad{background:#7a1d10}
+</style>
+<section class="lower">
+  <div class="charts">
+    <figure class="chartc">
+      <h2 id="c1t">输出特性 Ic–VCE</h2><p class="sub" id="c1s"></p>
+      <div class="legend" id="lg1"></div>
+      <div class="fig"><canvas id="cv1" aria-label="特性曲线一"></canvas><div class="ctip" id="ct1"></div></div>
+    </figure>
+    <figure class="chartc">
+      <h2 id="c2t">光照特性 Ic–E</h2><p class="sub" id="c2s"></p>
+      <div class="legend" id="lg2"></div>
+      <div class="fig"><canvas id="cv2" aria-label="特性曲线二"></canvas><div class="ctip" id="ct2"></div></div>
+    </figure>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>记录表 <span class="r" id="tblTitle">实验一</span></h3>
+      <div class="btns">
+        <button class="b pri" id="recBtn2">记录数据点</button>
+        <button class="b" id="csvBtn">复制 CSV</button>
+        <button class="b warn" id="clrBtn2">清空记录</button>
+      </div>
+      <div class="scroll"><table id="tbl"></table></div>
+      <textarea id="csvBox" hidden aria-label="CSV 文本"></textarea>
+    </div>
+    <div class="card tasks" id="tasks"></div>
+  </div>
+</section>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+
+/* ---------- 器件模型（典型参数，示意用） ---------- */
+const PT={k:0.04e-6,beta:120,vk:0.8,va:80};
+const ptIc=(V,E)=>V<=0?0:PT.beta*PT.k*E*(1-Math.exp(-V/PT.vk))*(1+V/PT.va);
+const PIN={Is:1e-9,nVt:1.5*0.026,k:0.016e-6,R:1000};
+const pinId=(V,E)=>PIN.Is*(Math.exp(Math.min(V,1.6)/PIN.nVt)-1)-PIN.k*E;
+const pinVoc=E=>PIN.nVt*Math.log(1+PIN.k*E/PIN.Is);
+
+/* ---------- 万用表量程（3½ 位，最大 1999 字） ---------- */
+const DIAL={
+ OFF:{kind:'OFF',label:'OFF 关'},
+ V2:{kind:'V',fs:2,dec:3,scale:1,unit:'V',label:'V⎓ 2 V'},
+ V20:{kind:'V',fs:20,dec:2,scale:1,unit:'V',label:'V⎓ 20 V'},
+ V200:{kind:'V',fs:200,dec:1,scale:1,unit:'V',label:'V⎓ 200 V'},
+ A2u:{kind:'A',dec:3,scale:1e6,unit:'µA',Rs:5e4,label:'A⎓ 2 µA'},
+ A200u:{kind:'A',dec:1,scale:1e6,unit:'µA',Rs:500,label:'A⎓ 200 µA'},
+ A2m:{kind:'A',dec:3,scale:1e3,unit:'mA',Rs:50,label:'A⎓ 2 mA'},
+ A20m:{kind:'A',dec:2,scale:1e3,unit:'mA',Rs:5,label:'A⎓ 20 mA'},
+ A200m:{kind:'A',dec:1,scale:1e3,unit:'mA',Rs:0.5,label:'A⎓ 200 mA'}
+};
+const DIAL_ORDER=['A200m','A20m','A2m','A200u','A2u','OFF','V2','V20','V200'];
+const ILIMS=[0.005,0.01,0.05,0.1,0.5];
+
+/* ---------- 接线步骤 ---------- */
+const STEPS={
+1:[
+ {id:'s1',t:'电源 (+) 红接线柱 → 面包板上方 + 电源轨（红线）',obj:['psu','bb']},
+ {id:'s2',t:'电源 (−) 黑接线柱 → 面包板 − 电源轨（蓝线，作公共地）',obj:['psu','bb']},
+ {id:'s3',t:'插光敏三极管：E→30 列、B→31 列、C→32 列（f 行），透光窗朝上',obj:['pt','bb'],kind:'place'},
+ {id:'s4',t:'跳线：发射极 E 所在 30 列（j 行）→ − 电源轨（接地）',obj:['pt','bb']},
+ {id:'s5',t:'左表（电流表）mA 插孔：红表笔 → + 电源轨',obj:['dmmA','bb']},
+ {id:'s6',t:'左表 COM 插孔：黄线 → 集电极 C（32 列），电流表串入回路',obj:['dmmA','pt']},
+ {id:'s7',t:'右表（电压表）VΩ 插孔：红表笔 → 集电极 C（32 列）',obj:['dmmV','pt']},
+ {id:'s8',t:'右表 COM 插孔：黑表笔 → 发射极 E（30 列），并联测 VCE',obj:['dmmV','pt']},
+ {id:'s9',t:'检查：基极 B（31 列）悬空不接任何线，光照就是基极输入',obj:['pt'],kind:'check'},
+ {id:'s10',t:'检查：台灯光斑对准光敏窗；左表打 20 mA 档，右表打 20 V 档',obj:['lamp','dmmA','dmmV'],kind:'check'}
+],
+2:[
+ {id:'s1',t:p=>p==='rev'?'电源 (+) 红接线柱 → 面包板上方 + 电源轨（反偏）':'电源 (−) 黑接线柱 → + 电源轨（正偏：两根电源引线对调）',obj:['psu','bb']},
+ {id:'s2',t:p=>p==='rev'?'电源 (−) 黑接线柱 → − 电源轨（公共地）':'电源 (+) 红接线柱 → − 电源轨（正偏：对调后）',obj:['psu','bb']},
+ {id:'s3',t:'插 PIN 管：阳极 A→30 列、阴极 K→32 列（f 行），受光面朝上',obj:['pin','bb'],kind:'place'},
+ {id:'s4',t:'插 1 kΩ 电阻（棕黑红金）：一端插 + 电源轨，另一端插 22 列（i 行）',obj:['res','bb'],kind:'place'},
+ {id:'s5',t:'跳线：阳极 A 所在 30 列（j 行）→ − 电源轨（接地）',obj:['pin','bb']},
+ {id:'s6',t:'左表（电流表）mA 插孔：红表笔 → 22 列（电阻另一端）',obj:['dmmA','res']},
+ {id:'s7',t:'左表 COM 插孔：黄线 → 阴极 K（32 列），电流表串入回路',obj:['dmmA','pin']},
+ {id:'s8',t:'右表（电压表）VΩ 红表笔 → 阳极 A（30 列）',obj:['dmmV','pin']},
+ {id:'s9',t:'右表 COM 黑表笔 → 阴极 K（32 列）；读的是 V_AK，反偏时为负值',obj:['dmmV','pin']},
+ {id:'s10',t:'检查：台灯对准受光面；左表 200 µA 档（测暗电流换 2 µA 档），右表 20 V 档',obj:['lamp','dmmA','dmmV'],kind:'check'}
+]};
+const NEED={1:['s1','s2','s3','s4','s5','s6'],2:['s1','s2','s3','s4','s5','s6','s7']};
+const VMS={1:['s7','s8'],2:['s8','s9']};
+const REC_DIAL={1:{A:'A20m',V:'V20'},2:{A:'A200u',V:'V20'}};
+const LEVELS={1:[400,800,1200,1600,2000],2:[0,500,1000,1500,2000]};
+const RAMP=['#f2b45f','#e8913d','#d66e22','#b44f15','#7f340c'];
+const RAMP2=['#7c8a96','#e8913d','#d66e22','#b44f15','#7f340c'];
+
+const mk=()=>({wired:new Set(),vset:5,E:1000,pol:'rev',rec:[]});
+const S={exp:1,power:false,lampOn:true,ilim:0.1,ilimShow:0,sel:null,sweeping:false,
+ holdA:false,holdV:false,blA:false,blV:false,dispA:'',dispV:'',
+ dialA:'A20m',dialV:'V20',ex:{1:mk(),2:mk()}};
+const X=()=>S.ex[S.exp];
+const stepText=s=>typeof s.t==='function'?s.t(X().pol):s.t;
+
+/* ---------- 电路求解 ---------- */
+function solveCore(e,Vs,E,Rt){
+  if(e===1){let lo=0,hi=Math.max(Vs,0);
+    for(let k=0;k<64;k++){const m=(lo+hi)/2;((Vs-m)/Rt-ptIc(m,E)>0)?lo=m:hi=m}
+    const V=(lo+hi)/2;return{V,I:(Vs-V)/Rt}}
+  let lo=-12,hi=1.6;
+  for(let k=0;k<70;k++){const m=(lo+hi)/2;((Vs+m)/Rt+pinId(m,E)>0)?hi=m:lo=m}
+  const V=(lo+hi)/2;return{V,I:(Vs+V)/Rt};
+}
+function circuit(){
+  const e=S.exp,x=X(),w=x.wired,E=S.lampOn?x.E:0;
+  const rA=DIAL[S.dialA],rV=DIAL[S.dialV];
+  const sign=(e===2&&x.pol==='fwd')?-1:1;
+  const Vset=S.power?x.vset:0;
+  const missing=NEED[e].filter(id=>!w.has(id));
+  const vmIn=VMS[e].every(id=>w.has(id))&&w.has('s3');
+  const r={e,E,Vset,Vout:Vset,Iout:0,cc:false,Vdev:0,Idev:0,mA:0,mV:0,closed:missing.length===0,missing,vmIn,warn:[],flow:false};
+  const loopOk=r.closed&&rA.kind==='A';
+  if(loopOk){
+    const Rt=rA.Rs+(e===2?PIN.R:0);
+    let s=solveCore(e,sign*Vset,E,Rt);
+    if(Math.abs(s.I)>S.ilim&&S.power){ // 恒流限流
+      let lo=0,hi=Vset;for(let k=0;k<40;k++){const m=(lo+hi)/2;Math.abs(solveCore(e,sign*m,E,Rt).I)>S.ilim?hi=m:lo=m}
+      r.Vout=(lo+hi)/2;s=solveCore(e,sign*r.Vout,E,Rt);r.cc=true;
+    }
+    r.Vdev=s.V;r.Iout=Math.abs(s.I);r.mA=s.I;r.flow=S.power;
+    r.Idev=e===1?s.I:-s.I; // 实验二：二极管电流（阳→阴为正）
+  }else{
+    r.Vdev=(e===2&&w.has('s3'))?pinVoc(E):0;
+    if(r.closed&&rA.kind==='V') r.mA=sign*Vset;
+  }
+  if(vmIn&&rV.kind==='V') r.mV=r.Vdev;
+  // 提示
+  const st=STEPS[e];
+  if(w.size===0) r.warn.push(['bad','还没接线：按左侧步骤逐步接，或先点“一键正确接线”']);
+  if(!S.power) r.warn.push(['bad','电源没开：点右侧红色摇臂开关，或台上电源左下角的红色开关']);
+  if(missing.length&&w.size) r.warn.push(['bad','回路未闭合：还差第 '+missing.map(id=>st.findIndex(s=>s.id===id)+1).join('、')+' 步']);
+  if(!vmIn) r.warn.push(['wn','电压表未接好（第 '+VMS[e].map(id=>st.findIndex(s=>s.id===id)+1).join('、')+' 步），读不到电压']);
+  if(r.closed&&rA.kind==='V') r.warn.push(['bad','左表打在电压档：红表笔插在 mA 孔，电压档不走这个孔 → 回路断开']);
+  if(r.closed&&rA.kind==='OFF') r.warn.push(['bad','左表量程盘在 OFF：电流档关闭，回路断开']);
+  if(vmIn&&rV.kind==='A') r.warn.push(['wn','右表打在电流档：表笔在 VΩ 孔，读数为 0（若改插 mA 孔会把器件短路，切勿这样做）']);
+  if(vmIn&&rV.kind==='OFF') r.warn.push(['wn','右表量程盘在 OFF']);
+  if(r.cc) r.warn.push(['bad','电源进入恒流 CC：负载电流超过限流值 '+S.ilim.toFixed(3)+' A，输出电压被拉低']);
+  if(!S.lampOn) r.warn.push(['wn','台灯已关，器件处 E = 0（暗态）']);
+  if(e===1&&!w.has('s9')&&w.has('s3')) r.warn.push(['wn','别忘了第 9 步：确认基极悬空']);
+  return r;
+}
+
+/* ---------- 万用表显示 ---------- */
+function meterStr(val,d,noise){
+  if(d.kind==='OFF') return '';
+  let c=Math.round(val*d.scale*10**d.dec);
+  if(noise&&Math.abs(c)>3&&Math.random()<0.35) c+=Math.random()<0.5?-1:1;
+  if(Math.abs(c)>1999) return (c<0?'-':' ')+'OL';
+  return (c<0?'-':' ')+(Math.abs(c)/10**d.dec).toFixed(d.dec);
+}
+function parseMeter(str,d){ if(!str||/OL/.test(str)) return null; return parseFloat(str)/d.scale; }
+
+/* ---------- 工具 ---------- */
+const fmtA=a=>{const b=Math.abs(a);return b<1e-6?(a*1e9).toFixed(2)+' nA':b<1e-3?(a*1e6).toFixed(2)+' µA':(a*1e3).toFixed(3)+' mA'};
+let toastT;
+function toast(msg,bad){const t=$('#toast');t.textContent=msg;t.className='show'+(bad?' bad':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',2600)}
+
+/* ---------- 原理图 ---------- */
+function schematic(){
+  const e=S.exp,w=X().wired,hs=S.sel;
+  const H=id=>(hs===id?' hl':'')+(w.has(id)?'':'');
+  const dash=id=>w.has(id)?'':' stroke-dasharray="4 3"';
+  let s='';
+  if(e===1){
+    s=`<g><circle class="s" cx="32" cy="95" r="15"/><text x="27" y="91">+</text><text x="27" y="106">−</text><text x="0" y="99">VCC</text>
+    <path class="w${H('s1')}${H('s5')}"${dash('s5')} d="M32 80 V30 H98"/>
+    <circle class="s${H('s5')}${H('s6')}" cx="110" cy="30" r="12"/><text x="106" y="34">A</text>
+    <path class="w${H('s6')}"${dash('s6')} d="M122 30 H212 V76"/>
+    <circle class="s${H('s3')}" cx="206" cy="96" r="21"/>
+    <path class="w" d="M198 84 V108 M198 90 L212 78 M198 102 L212 114"/><path class="w" d="M207 110 L212 114 L206 115"/>
+    <path class="lt" d="M160 62 L184 82 M180 76 L184 82 L177 81 M152 76 L176 96 M172 90 L176 96 L169 95"/>
+    <text x="140" y="58">光照</text><text x="216" y="80">C</text><text x="216" y="124">E</text><text x="150" y="132" style="fill:var(--mute)">B 悬空</text>
+    <path class="w${H('s4')}${H('s2')}"${dash('s4')} d="M212 114 V155 H32 V110"/>
+    <path class="w${H('s7')}"${dash('s7')} d="M212 50 H252 V83"/><circle class="s${H('s7')}${H('s8')}" cx="252" cy="95" r="12"/><text x="248" y="99">V</text>
+    <path class="w${H('s8')}"${dash('s8')} d="M252 107 V138 H212"/><text x="232" y="47">VCE</text><text x="128" y="22">Ic →</text></g>`;
+  }else{
+    s=`<g><circle class="s" cx="32" cy="95" r="15"/><text x="27" y="91">${X().pol==='rev'?'+':'−'}</text><text x="27" y="106">${X().pol==='rev'?'−':'+'}</text><text x="0" y="99">Vs</text>
+    <path class="w${H('s1')}" d="M32 80 V30 H62"/><rect class="s${H('s4')}" x="62" y="23" width="34" height="14"/><text x="64" y="18">1 kΩ</text>
+    <path class="w${H('s6')}"${dash('s6')} d="M96 30 H126"/><circle class="s${H('s6')}${H('s7')}" cx="138" cy="30" r="12"/><text x="134" y="34">A</text>
+    <path class="w${H('s7')}"${dash('s7')} d="M150 30 H212 V90"/>
+    <path class="s${H('s3')}" d="M200 110 H224 L212 90 Z"/><path class="w${H('s3')}" d="M200 90 H224"/>
+    <path class="lt" d="M160 70 L190 92 M186 86 L190 92 L183 91 M156 86 L184 104 M180 98 L184 104 L177 103"/>
+    <text x="140" y="66">光照</text><text x="226" y="86">K</text><text x="226" y="114">A</text>
+    <path class="w${H('s5')}${H('s2')}"${dash('s5')} d="M212 110 V155 H32 V110"/>
+    <path class="w${H('s9')}"${dash('s9')} d="M212 55 H252 V83"/><circle class="s${H('s8')}${H('s9')}" cx="252" cy="95" r="12"/><text x="248" y="99">V</text>
+    <path class="w${H('s8')}"${dash('s8')} d="M252 107 V138 H212"/><text x="256" y="128">+</text><text x="256" y="70">COM</text></g>`;
+  }
+  $('#sch').innerHTML=s;
+  $('#schTitle').textContent=e===1?'实验一':'实验二';
+  $('#schNote').textContent=e===1?'VCC 正极 → 电流表 → 集电极 C；发射极 E → 地。电压表并在 C–E 两端测 VCE。基极悬空，光照作基极输入。虚线 = 还没接。'
+   :'偏压电源正极 → 1 kΩ → 电流表 → 阴极 K（反偏）；阳极 A → 地。电压表红笔接阳极，读 V_AK（反偏为负）。虚线 = 还没接。';
+}
+
+/* ---------- 接线步骤列表 ---------- */
+function renderSteps(){
+  const x=X(),st=STEPS[S.exp];
+  $('#steps').innerHTML=st.map((s,i)=>`<li data-id="${s.id}" class="${x.wired.has(s.id)?'done':''} ${S.sel===s.id?'sel':''}" title="点击：在台上高亮对应器件和导线">
+    <span class="n">${x.wired.has(s.id)?'✓':i+1}</span><span>${stepText(s)}</span>
+    <button class="tg" data-tg="${s.id}">${x.wired.has(s.id)?(s.kind==='check'?'取消':s.kind==='place'?'拔出':'拆下'):(s.kind==='check'?'确认':s.kind==='place'?'插上':'接上')}</button></li>`).join('');
+  const n=st.filter(s=>x.wired.has(s.id)).length;
+  $('#progTxt').textContent=n+' / '+st.length;
+  $('#progBar').style.width=(n/st.length*100)+'%';
+}
+function toggleWire(id,force){
+  const x=X(),has=x.wired.has(id),want=force===undefined?!has:force;
+  if(want===has) return;
+  const s=STEPS[S.exp].find(s=>s.id===id);
+  if(s.kind!=='check'&&S.power) toast('注意：带电接线/拆线是实验室大忌，请先关电源再操作。',true);
+  if(want){
+    if(id==='s4'&&S.exp===1&&!x.wired.has('s3')){toast('先完成第 3 步插器件，才能给它的引脚接跳线');}
+    x.wired.add(id);
+  } else x.wired.delete(id);
+  update();
+}
+
+/* ---------- 光照预设 ---------- */
+function renderPresets(){
+  const lv=S.exp===1?[0,400,800,1200,1600,2000]:[0,500,1000,1500,2000];
+  $('#ePresets').innerHTML=lv.map(v=>`<button class="b${X().E===v?' on':''}" data-e="${v}">${v} lx</button>`).join('');
+}
+
+/* ---------- 下拉量程 ---------- */
+function fillDials(){
+  const opt=DIAL_ORDER.slice().reverse().map(k=>`<option value="${k}">${DIAL[k].label}</option>`).join('');
+  $('#dialA').innerHTML=opt;$('#dialV').innerHTML=opt;
+}
+
+/* ---------- 曲线 ---------- */
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const CH={1:{},2:{}};
+function theory(){
+  if(S.exp===1){
+    const fam=LEVELS[1].map((E,i)=>({lab:E+' lx',c:RAMP[i],pts:Array.from({length:101},(_,k)=>{const V=k/10;return[V,ptIc(V,E)*1e3]})}));
+    return fam;
+  }
+  return LEVELS[2].map((E,i)=>({lab:E+' lx',c:RAMP2[i],pts:Array.from({length:217},(_,k)=>{const V=-10+k*0.05;return[V,Math.abs(pinId(V,E))]})}));
+}
+let famCache={};
+function chartCfg(){
+  const e=S.exp,x=X(),c=lastC;
+  const fam=famCache[e]||(famCache[e]=theory());
+  const opOn=c&&c.flow;
+  if(e===1){
+    const vfix=opOn?c.Vdev:x.vset;
+    const recs=x.rec;
+    return [{xr:[0,10],yr:[0,12],xt:[0,2,4,6,8,10],yt:[0,2,4,6,8,10,12],xl:'VCE (V)',yl:'Ic (mA)',series:fam,labEnd:true,
+      dots:recs.map(r=>[r.v,r.i*1e3]),op:opOn?[c.Vdev,c.Idev*1e3]:null,fmtY:v=>v.toFixed(3)+' mA',fmtX:v=>'VCE '+v.toFixed(2)+' V'},
+     {xr:[0,2000],yr:[0,12],xt:[0,500,1000,1500,2000],yt:[0,2,4,6,8,10,12],xl:'E (lx)',yl:'Ic (mA)',
+      series:[{lab:'VCE = '+vfix.toFixed(2)+' V',c:'#d66e22',pts:Array.from({length:41},(_,k)=>{const E=k*50;return[E,ptIc(vfix,E)*1e3]})}],
+      dots:recs.filter(r=>Math.abs(r.v-vfix)<0.3).map(r=>[r.E,r.i*1e3]),op:opOn?[c.E,c.Idev*1e3]:null,fmtY:v=>v.toFixed(3)+' mA',fmtX:v=>'E '+v.toFixed(0)+' lx',vfix}];
+  }
+  const recs=x.rec;
+  return [{xr:[-10,0.8],yr:[-10,-1],log:true,xt:[-10,-8,-6,-4,-2,0,0.8],xl:'偏压 V_AK (V)',yl:'|I| (A，对数)',series:fam,labStart:true,
+    dots:recs.map(r=>[r.v,Math.abs(r.i)]),op:opOn?[c.Vdev,Math.abs(c.Idev)]:null,fmtY:v=>fmtA(v),fmtX:v=>'V '+v.toFixed(2)+' V'},
+   {xr:[0,2000],yr:[0,35],xt:[0,500,1000,1500,2000],yt:[0,5,10,15,20,25,30,35],xl:'E (lx)',yl:'|I| (µA)',
+    series:[{lab:'V_AK = −5 V',c:'#d66e22',pts:Array.from({length:41},(_,k)=>{const E=k*50;return[E,Math.abs(pinId(-5,E))*1e6]})}],
+    dots:recs.filter(r=>Math.abs(r.v+5)<0.3).map(r=>[r.E,Math.abs(r.i)*1e6]),op:opOn&&Math.abs(c.Vdev+5)<0.3?[c.E,Math.abs(c.Idev)*1e6]:null,fmtY:v=>v.toFixed(3)+' µA',fmtX:v=>'E '+v.toFixed(0)+' lx'}];
+}
+const hov={cv1:null,cv2:null};
+function drawChart(cv,o){
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  if(!W||!H) return;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const ink=css('--ink'),mute=css('--mute'),line=css('--line'),panel=css('--panel');
+  const m={l:62,r:o.labEnd?64:16,t:12,b:40};
+  const pw=W-m.l-m.r,ph=H-m.t-m.b;
+  const X=x=>m.l+(x-o.xr[0])/(o.xr[1]-o.xr[0])*pw;
+  const Y=y=>{if(o.log){const ly=Math.log10(Math.max(y,10**o.yr[0]));return m.t+(o.yr[1]-ly)/(o.yr[1]-o.yr[0])*ph}return m.t+(o.yr[1]-y)/(o.yr[1]-o.yr[0])*ph};
+  g.font='12px "Noto Sans SC",sans-serif';g.lineWidth=1;
+  // 网格
+  g.strokeStyle=line;g.fillStyle=mute;g.textAlign='right';g.textBaseline='middle';
+  const yt=o.log?Array.from({length:o.yr[1]-o.yr[0]+1},(_,i)=>o.yr[0]+i):o.yt;
+  yt.forEach(v=>{const yy=o.log?m.t+(o.yr[1]-v)/(o.yr[1]-o.yr[0])*ph:Y(v);g.beginPath();g.moveTo(m.l,yy);g.lineTo(m.l+pw,yy);g.stroke();
+    g.fillText(o.log?(v>=-6?(v>=-3?10**(v+3)+' mA':10**(v+6)+' µA'):10**(v+9)+' nA').replace(/(\.\d*?)0+(?= )/,'$1'):String(v),m.l-6,yy)});
+  g.textAlign='center';g.textBaseline='top';
+  o.xt.forEach(v=>{const xx=X(v);g.beginPath();g.moveTo(xx,m.t);g.lineTo(xx,m.t+ph);g.stroke();g.fillText(String(v),xx,m.t+ph+6)});
+  g.strokeStyle=mute;g.beginPath();g.moveTo(m.l,m.t);g.lineTo(m.l,m.t+ph);g.lineTo(m.l+pw,m.t+ph);g.stroke();
+  g.fillStyle=mute;g.fillText(o.xl,m.l+pw/2,m.t+ph+22);
+  g.save();g.translate(14,m.t+ph/2);g.rotate(-Math.PI/2);g.textBaseline='middle';g.fillText(o.yl,0,0);g.restore();
+  // 曲线
+  g.save();g.beginPath();g.rect(m.l,m.t,pw,ph);g.clip();
+  o.series.forEach(s=>{g.strokeStyle=s.c;g.lineWidth=2;g.beginPath();s.pts.forEach((p,i)=>{const xx=X(p[0]),yy=Y(p[1]);i?g.lineTo(xx,yy):g.moveTo(xx,yy)});g.stroke()});
+  // 记录点
+  o.dots.forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),4.5,0,7);g.fillStyle=ink;g.fill();g.lineWidth=2;g.strokeStyle=panel;g.stroke()});
+  // 工作点
+  if(o.op){const t=performance.now()/400;g.beginPath();g.arc(X(o.op[0]),Y(o.op[1]),6+Math.sin(t)*1.2,0,7);g.lineWidth=2.5;g.strokeStyle='#c8321e';g.stroke();
+    g.beginPath();g.arc(X(o.op[0]),Y(o.op[1]),2.5,0,7);g.fillStyle='#c8321e';g.fill()}
+  // 悬停十字线
+  const h=hov[cv.id];
+  if(h!=null){const xx=X(h);g.strokeStyle=mute;g.setLineDash([4,4]);g.lineWidth=1;g.beginPath();g.moveTo(xx,m.t);g.lineTo(xx,m.t+ph);g.stroke();g.setLineDash([])}
+  g.restore();
+  // 直接标注
+  g.font='11.5px "Noto Sans SC",sans-serif';g.textBaseline='middle';
+  if(o.labEnd){g.textAlign='left';let last=1e9;o.series.map(s=>({s,y:Y(s.pts[s.pts.length-1][1])})).sort((a,b)=>b.y-a.y).forEach(({s,y})=>{if(last-y<13)y=last-13;last=y;g.fillStyle=ink;g.fillText(s.lab,m.l+pw+6,y)})}
+  if(o.labStart){g.textAlign='left';let last=1e9;o.series.map(s=>({s,y:Y(s.pts[6][1])-9})).sort((a,b)=>b.y-a.y).forEach(({s,y})=>{if(last-y<13)y=last-13;last=y;g.fillStyle=ink;g.fillText(s.lab,X(s.pts[6][0])+2,y)})}
+  CH[cv.id]={o,X,Y,m,pw,ph};
+}
+function hoverTip(cv,tip,ev){
+  const c=CH[cv.id];if(!c) return;
+  const r=cv.getBoundingClientRect(),px=ev.clientX-r.left;
+  if(px<c.m.l||px>c.m.l+c.pw){hov[cv.id]=null;tip.style.display='none';charts();return}
+  const o=c.o,xv=o.xr[0]+(px-c.m.l)/c.pw*(o.xr[1]-o.xr[0]);hov[cv.id]=xv;
+  const rows=o.series.map(s=>{const p=s.pts;let i=1;while(i<p.length-1&&p[i][0]<xv)i++;const a=p[i-1],b=p[i],t=(xv-a[0])/((b[0]-a[0])||1);return `<span style="color:${s.c}">■</span> ${s.lab}：${o.fmtY(a[1]+(b[1]-a[1])*t)}`});
+  tip.innerHTML='<b>'+o.fmtX(xv)+'</b><br>'+rows.join('<br>');
+  tip.style.display='block';
+  const tx=Math.min(px+14,r.width-tip.offsetWidth-4);tip.style.left=tx+'px';tip.style.top=Math.max(4,ev.clientY-r.top-tip.offsetHeight-10)+'px';
+  charts();
+}
+let chartRaf=0;
+function charts(){if(chartRaf)return;chartRaf=requestAnimationFrame(()=>{chartRaf=0;const [a,b]=chartCfg();drawChart($('#cv1'),a);drawChart($('#cv2'),b);
+  if(S.exp===1){$('#c1t').textContent='输出特性 Ic–VCE（五档光照）';$('#c1s').textContent='固定光照 E，扫 VCC 得到一条曲线；换五档光照得到曲线族。';
+    $('#c2t').textContent='光照特性 Ic–E';$('#c2s').textContent='固定 VCE = '+b.vfix.toFixed(2)+' V（取当前电压），改变光照。只显示 VCE 与之相差 ±0.3 V 以内的记录点。'}
+  else{$('#c1t').textContent='I–V 曲线族（纵轴对数）';$('#c1s').textContent='E = 0 是暗电流（约 1 nA）；有光时反偏区电流≈光电流，几乎不随偏压变。向右的陡升是正向导通。';
+    $('#c2t').textContent='光电流–光强（V_AK = −5 V）';$('#c2s').textContent='固定反偏 −5 V，改变 E。只显示 V_AK 在 −5 ± 0.3 V 以内的记录点。'}
+  const fam=(famCache[S.exp]||[]);
+  $('#lg1').innerHTML=fam.map(s=>`<span><i style="background:${s.c}"></i>${s.lab}</span>`).join('')+'<span><i class="dot" style="width:9px;height:9px"></i>记录点</span><span><i class="op" style="width:10px;height:10px"></i>当前工作点</span>';
+  $('#lg2').innerHTML=`<span><i style="background:#d66e22"></i>模型曲线</span><span><i class="dot" style="width:9px;height:9px"></i>记录点</span><span><i class="op" style="width:10px;height:10px"></i>当前工作点</span>`;
+})}
+['cv1','cv2'].forEach((id,i)=>{const cv=$('#'+id),tip=$('#ct'+(i+1));
+  cv.addEventListener('mousemove',ev=>hoverTip(cv,tip,ev));
+  cv.addEventListener('mouseleave',()=>{hov[id]=null;tip.style.display='none';charts()})});
+new ResizeObserver(()=>charts()).observe($('.charts'));
+setInterval(()=>{if(lastC&&lastC.flow)charts()},120);
+
+/* ---------- 记录表 ---------- */
+function renderTable(){
+  const x=X(),e=S.exp;
+  const head=e===1?['#','E (lx)','VCC 设定 (V)','VCE 表读 (V)','Ic 表读 (mA)','电流量程','']
+    :['#','E (lx)','偏置','Vs 设定 (V)','V_AK 表读 (V)','电流表读 (µA)','二极管 I (µA)','电流量程',''];
+  const rows=x.rec.map((r,i)=>e===1?[i+1,r.E,r.vs.toFixed(2),r.v.toFixed(2),(r.i*1e3).toFixed(3),r.rg]
+    :[i+1,r.E,r.pol==='rev'?'反偏':'正偏',r.vs.toFixed(2),r.v.toFixed(3),(r.im*1e6).toFixed(3),(r.i*1e6).toFixed(3),r.rg]);
+  $('#tbl').innerHTML='<thead><tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr></thead><tbody>'+
+    (rows.length?rows.map((r,i)=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+`<td><button class="x" data-del="${i}" aria-label="删除第 ${i+1} 条">×</button></td></tr>`).join('')
+    :`<tr class="empty"><td colspan="${head.length}">还没有记录。接好线、开电源后点“记录数据点”。</td></tr>`)+'</tbody>';
+  $('#recCount').textContent=x.rec.length+' 条';$('#tblTitle').textContent=(e===1?'实验一 · 光敏三极管':'实验二 · PIN 光电二极管')+' · '+x.rec.length+' 条';
+}
+function csvText(){
+  const x=X(),e=S.exp;
+  const h=e===1?'序号,E(lx),VCC设定(V),VCE(V),Ic(mA),电流量程':'序号,E(lx),偏置,Vs设定(V),V_AK(V),电流表读(uA),二极管I(uA),电流量程';
+  return h+'\n'+x.rec.map((r,i)=>e===1?[i+1,r.E,r.vs.toFixed(2),r.v.toFixed(2),(r.i*1e3).toFixed(3),r.rg].join(',')
+    :[i+1,r.E,r.pol==='rev'?'反偏':'正偏',r.vs.toFixed(2),r.v.toFixed(3),(r.im*1e6).toFixed(3),(r.i*1e6).toFixed(3),r.rg].join(',')).join('\n');
+}
+function record(silent){
+  const x=X(),c=lastC;
+  if(!S.power){if(!silent)toast('电源没开：先打开电源开关再记录。',true);return false}
+  const im=parseMeter(S.dispA,DIAL[S.dialA]),vm=parseMeter(S.dispV,DIAL[S.dialV]);
+  if(DIAL[S.dialA].kind!=='A'||!c.closed){if(!silent)toast('电流表读数无效：'+(c.closed?'左表没打在电流档':'回路没接完整'),true);return false}
+  if(DIAL[S.dialV].kind!=='V'||!c.vmIn){if(!silent)toast('电压表读数无效：'+(c.vmIn?'右表没打在电压档':'电压表还没并上'),true);return false}
+  if(im===null||vm===null){if(!silent)toast('有表显示 OL（超量程），请换大一档量程再记。',true);return 'OL'}
+  const E=S.lampOn?x.E:0;
+  x.rec.push(S.exp===1?{E,vs:x.vset,v:vm,i:im,rg:DIAL[S.dialA].label.replace('A⎓ ','')}
+    :{E,pol:x.pol,vs:x.vset,v:vm,im,i:-im,rg:DIAL[S.dialA].label.replace('A⎓ ','')});
+  renderTable();charts();
+  if(!silent)toast('已记录第 '+x.rec.length+' 个数据点');
+  return true;
+}
+function clearRec(){const n=X().rec.length;X().rec=[];renderTable();charts();toast(n?'已清空 '+n+' 条记录':'记录表本来就是空的')}
+
+/* ---------- 刷新 ---------- */
+let lastC=null;
+function refreshMeters(noise){
+  const c=lastC;if(!c) return;
+  if(!S.holdA) S.dispA=meterStr(c.mA,DIAL[S.dialA],noise);
+  if(!S.holdV) S.dispV=meterStr(c.mV,DIAL[S.dialV],noise);
+  const lcd=(el,str,d,hold,bl)=>{el.classList.toggle('bl',bl);el.innerHTML=(hold?'<span class="hd">HOLD</span>':'')+(str?str.replace(' ','&nbsp;')+'<small>'+d.unit+'</small>':'<span style="opacity:.35;font-size:14px">OFF</span>')};
+  lcd($('#lcdA'),S.dispA,DIAL[S.dialA],S.holdA,S.blA);lcd($('#lcdV'),S.dispV,DIAL[S.dialV],S.holdV,S.blV);
+}
+function update(){
+  const x=X(),c=lastC=circuit(),e=S.exp;
+  // 电源面板
+  const on=S.power,showLim=performance.now()<S.ilimShow;
+  $('#pwr').setAttribute('aria-pressed',on);$('#pwr').classList.toggle('nudge',c.closed&&!on);$('#pwrLed').classList.toggle('on',on);$('#pwrTxt').textContent='电源：'+(on?'开':'关');
+  $('#cvLed').className='led'+(on&&!c.cc?' on':'');$('#ccLed').className='led'+(on&&c.cc?' cc':'');
+  $('#psuState').textContent=on?(c.cc?'恒流 CC':'恒压 CV 输出中'):'输出关闭';
+  const pv=on?(showLim?x.vset:c.Vout):null,pa=on?(showLim?S.ilim:c.Iout):null;
+  $('#psuV').className='seg'+(on?'':' off');$('#psuA').className='seg g'+(on?'':' off');
+  $('#psuV').innerHTML=(on?pv.toFixed(2).padStart(5,'0'):'--.--')+'<small>V</small>';
+  $('#psuA').innerHTML=(on?pa.toFixed(3):'-.---')+'<small>A</small>';
+  $('#vset').value=x.vset;$('#vOut').textContent=x.vset.toFixed(2)+' V';
+  $('#vLabel').textContent=e===1?'输出电压 VCC':'偏压电源 Vs（'+(x.pol==='rev'?'反偏':'正偏')+'）';
+  $('#polBox').hidden=e!==2;$$('#polBox .b').forEach(b=>b.classList.toggle('on',b.dataset.pol===x.pol));
+  $('#ilimBtn').textContent=S.ilim.toFixed(3)+' A';
+  $('#eset').value=x.E;$('#eOut').textContent=(S.lampOn?x.E:0)+' lx'+(S.lampOn?'':'（灯关）');
+  $('#lampBtn').textContent='台灯：'+(S.lampOn?'开':'关');$('#lampBtn').classList.toggle('on',S.lampOn);$('#lampState').textContent=S.lampOn?'开':'关';
+  $$('#ePresets .b').forEach(b=>b.classList.toggle('on',+b.dataset.e===x.E));
+  $('#dialA').value=S.dialA;$('#dialV').value=S.dialV;
+  $('#holdA').classList.toggle('on',S.holdA);$('#holdV').classList.toggle('on',S.holdV);
+  $('#blA').classList.toggle('on',S.blA);$('#blV').classList.toggle('on',S.blV);
+  refreshMeters(false);
+  // HUD
+  const st=c.flow?'<span class="st ok">● 有电流</span>':on?'<span class="st bad">● 无电流</span>':'<span class="st" style="color:#9fb0b8">● 电源关</span>';
+  const ext=lastC.warn.slice(0,3).map(w=>`<li class="${w[0]}">${w[1]}</li>`).join('');
+  $('#hud').innerHTML=`<div><b>${e===1?'实验一 光敏三极管':'实验二 PIN 光电二极管'}</b> &nbsp;${st}</div>
+   <div><span class="k">E</span> <span class="v">${c.E} lx</span> &nbsp;<span class="k">${e===1?'VCC':'Vs'}</span> <span class="v">${on?(e===2&&x.pol==='fwd'?'−':'')+c.Vout.toFixed(2):'0.00'} V</span></div>
+   <div><span class="k">${e===1?'VCE':'V_AK'}</span> <span class="v">${c.Vdev.toFixed(3)} V</span> &nbsp;<span class="k">${e===1?'Ic':'I'}</span> <span class="v">${fmtA(c.flow?c.Idev:0)}</span></div>
+   <div><span class="k">表读</span> <span class="v">A: ${S.dispA||'—'} ${S.dispA?DIAL[S.dialA].unit:''} · V: ${S.dispV||'—'} ${S.dispV?DIAL[S.dialV].unit:''}</span></div>
+   ${ext?`<ul>${ext}</ul>`:'<div class="ok" style="color:#59e08f">✓ 接线正确，回路闭合</div>'}`;
+  schematic();renderSteps();charts();
+  window.SCENE&&window.SCENE.sync(snapshot());
+}
+function snapshot(){
+  const x=X(),c=lastC;
+  return {exp:S.exp,power:S.power,vset:x.vset,Vout:c.Vout,Iout:c.Iout,cc:c.cc,E:S.lampOn?x.E:0,lampOn:S.lampOn,pol:x.pol,
+    wired:{1:S.ex[1].wired,2:S.ex[2].wired},sel:S.sel,selObj:S.sel?(STEPS[S.exp].find(s=>s.id===S.sel)||{}).obj||[]:[],
+    dialA:S.dialA,dialV:S.dialV,dispA:S.dispA,dispV:S.dispV,unitA:DIAL[S.dialA].unit||'',unitV:DIAL[S.dialV].unit||'',
+    holdA:S.holdA,holdV:S.holdV,blA:S.blA,blV:S.blV,ilim:S.ilim,ilimShow:performance.now()<S.ilimShow,flow:c.flow,ready:c.closed&&!S.power};
+}
+
+/* ---------- 动作（2D 控件和 3D 台面共用） ---------- */
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+function act(name,arg){
+  const x=X();
+  switch(name){
+  case 'power':S.power=!S.power;toast(S.power?'电源已打开':'电源已关闭');break;
+  case 'vset':x.vset=clamp(Math.round(arg*100)/100,0,10);break;
+  case 'vstep':x.vset=clamp(Math.round((x.vset+arg)*100)/100,0,10);break;
+  case 'E':x.E=clamp(Math.round(arg),0,2000);if(!S.lampOn&&arg>0){}break;
+  case 'lamp':S.lampOn=!S.lampOn;toast('台灯'+(S.lampOn?'已打开':'已关闭（暗态 E = 0）'));break;
+  case 'pol':if(x.pol!==arg){x.pol=arg;if(S.power)toast('带电换接电源引线很危险，实验室里请先关电源。',true);else toast(arg==='rev'?'已改为反偏接法':'已对调电源两根引线：正偏')}break;
+  case 'ilim':{const i=ILIMS.indexOf(S.ilim);S.ilim=ILIMS[(i+(arg<0?ILIMS.length-1:1))%ILIMS.length];S.ilimShow=performance.now()+1600;setTimeout(update,1650);toast('限流设为 '+S.ilim.toFixed(3)+' A（电源 A 表短暂显示设定值）');break}
+  case 'dialA':case 'dialV':{const k=name==='dialA'?'dialA':'dialV';
+    if(typeof arg==='string')S[k]=arg;else{const i=DIAL_ORDER.indexOf(S[k]);S[k]=DIAL_ORDER[clamp(i+(arg||1),0,DIAL_ORDER.length-1)]}
+    if(name==='dialA')S.holdA=false;else S.holdV=false;break}
+  case 'holdA':S.holdA=!S.holdA;break;case 'holdV':S.holdV=!S.holdV;break;
+  case 'blA':S.blA=!S.blA;break;case 'blV':S.blV=!S.blV;break;
+  case 'sel':S.sel=S.sel===arg?null:arg;break;
+  case 'wire':toggleWire(arg);return;
+  case 'view':setView(arg);return;
+  case 'record':record();return;
+  }
+  update();
+}
+function setView(v){$$('.views .b').forEach(b=>b.classList.toggle('on',b.dataset.view===v));window.SCENE&&window.SCENE.fly(v)}
+function switchExp(e){
+  if(S.exp===e) return;
+  const wasOn=S.power;S.exp=e;S.power=false;S.sel=null;S.holdA=S.holdV=false;
+  S.dialA=REC_DIAL[e].A;S.dialV=REC_DIAL[e].V;
+  $$('.tab').forEach(t=>{const on=+t.dataset.exp===e;t.classList.toggle('on',on);t.setAttribute('aria-selected',on)});
+  renderPresets();renderTable();renderTasks();update();
+  toast((e===1?'切到实验一：光敏三极管':'切到实验二：PIN 光电二极管')+(wasOn?'。换电路前电源已自动关闭':''));
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function sweep(kind){
+  if(S.sweeping) return;
+  const x=X(),c=lastC;
+  if(!S.power||!c.closed||!c.vmIn||DIAL[S.dialA].kind!=='A'||DIAL[S.dialV].kind!=='V'){toast('自动扫描需要：接线完整、电源打开、左表电流档、右表电压档。可以先点“一键正确接线”。',true);return}
+  S.sweeping=true;$$('#sweepV,#sweepE,#recBtn,#recBtn2').forEach(b=>b.disabled=true);
+  const keep=kind==='V'?x.vset:x.E;let ol=0,n=0;
+  const vals=kind==='V'?(S.exp===1?[0,0.2,0.5,1,1.5,2,3,4,5,6,7,8,9,10]:[10,8,6,5,4,3,2,1,0.5,0]):(S.exp===1?[0,200,400,600,800,1000,1200,1400,1600,1800,2000]:[0,250,500,750,1000,1250,1500,1750,2000]);
+  for(const v of vals){ if(kind==='V')x.vset=v;else x.E=v; update();refreshMeters(true);update(); await sleep(170);
+    const r=record(true); if(r==='OL')ol++; else if(r) n++; }
+  if(kind==='V')x.vset=keep;else x.E=keep;
+  S.sweeping=false;$$('#sweepV,#sweepE,#recBtn,#recBtn2').forEach(b=>b.disabled=false);update();
+  toast('自动扫描完成：记录 '+n+' 点'+(ol?'，'+ol+' 点超量程 (OL) 已跳过，可换大量程再扫':''),ol>0);
+}
+
+/* ---------- 练习任务卡 ---------- */
+function renderTasks(){
+  $('#tasks').innerHTML=S.exp===1?`<h3>练习流程 · 实验一</h3>
+  <ol><li>关电源，按左边 1–10 步接线（或先“一键正确接线”看一遍正确样子）。</li>
+  <li>左表 20 mA 档，右表 20 V 档；台灯打开，E 设 400 lx。</li>
+  <li>开电源，VCC 从 0 调到 10 V：0–1 V 每 0.2 V 记一点（拐弯处密），之后每 1 V 记一点。</li>
+  <li>E 换 800 / 1200 / 1600 / 2000 lx 重复，得到输出特性曲线族。</li>
+  <li>VCC 固定（如 5 V），E 从 0 到 2000 lx 每 200 lx 记一点，得光照特性。</li></ol>
+  <h4>注意</h4><ul><li>VCE 由电压表实测，比 VCC 略小（电流表内阻压降），报告里用表读的 VCE。</li>
+  <li>Ic 超过 20 mA 档就显示 OL；带电接线会弹出警告。</li></ul>`
+  :`<h3>练习流程 · 实验二</h3>
+  <ol><li>关电源，按 1–10 步接线；反偏时电源 + 经 1 kΩ 和电流表接阴极。</li>
+  <li>暗态：关台灯（E = 0），左表换 2 µA 档，Vs 从 0 到 10 V 读暗电流（约 nA 级）。</li>
+  <li>开灯，E 取 500 / 1000 / 1500 / 2000 lx，左表 200 µA 档，反偏扫 0→10 V；再切“正偏”扫正向段（换 20 mA 档）。</li>
+  <li>V_AK 调到 −5 V，E 从 0 到 2000 lx 记光电流。</li></ol>
+  <h4>注意</h4><ul><li>nA 级暗电流普通万用表测不准，实验室需用微电流计；另外电压表 10 MΩ 内阻在 −10 V 时会分走约 1 µA，远大于暗电流，测暗电流时应读完电压后断开电压表。本仿真把电压表当理想表。</li>
+  <li>正偏时 1 kΩ 限流，V_AK 只能到约 0.6 V，曲线右端 +0.8 V 部分只是模型外推。</li></ul>`;
+}
+
+/* ---------- 事件绑定 ---------- */
+$$('.tab').forEach(t=>t.addEventListener('click',()=>switchExp(+t.dataset.exp)));
+$('#pwr').addEventListener('click',()=>act('power'));
+$('#vset').addEventListener('input',e=>act('vset',+e.target.value));
+$$('[data-dv]').forEach(b=>b.addEventListener('click',()=>act('vstep',+b.dataset.dv)));
+$$('#polBox .b').forEach(b=>b.addEventListener('click',()=>act('pol',b.dataset.pol)));
+$('#ilimBtn').addEventListener('click',e=>act('ilim',e.shiftKey?-1:1));
+$('#lampBtn').addEventListener('click',()=>act('lamp'));
+$('#eset').addEventListener('input',e=>act('E',+e.target.value));
+$('#ePresets').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b){act('E',+b.dataset.e);if(!S.lampOn&&+b.dataset.e>0)toast('台灯是关着的，E 实际为 0')}});
+$('#dialA').addEventListener('change',e=>act('dialA',e.target.value));
+$('#dialV').addEventListener('change',e=>act('dialV',e.target.value));
+['holdA','holdV','blA','blV'].forEach(id=>$('#'+id).addEventListener('click',()=>act(id)));
+$('#recBtn').addEventListener('click',()=>record());$('#recBtn2').addEventListener('click',()=>record());
+$('#clrBtn').addEventListener('click',clearRec);$('#clrBtn2').addEventListener('click',clearRec);
+$('#sweepV').addEventListener('click',()=>sweep('V'));$('#sweepE').addEventListener('click',()=>sweep('E'));
+$('#csvBtn').addEventListener('click',async()=>{const t=csvText();const box=$('#csvBox');
+  try{await navigator.clipboard.writeText(t);toast('CSV 已复制，可直接粘贴到 Excel');box.hidden=true}catch(_){box.hidden=false;box.value=t;box.select();toast('浏览器不允许直接复制，已在下方文本框选中，按 Ctrl+C 复制')}});
+$('#tbl').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){X().rec.splice(+b.dataset.del,1);renderTable();charts();toast('已删除一条记录')}});
+$('#steps').addEventListener('click',e=>{const tg=e.target.closest('[data-tg]');if(tg){toggleWire(tg.dataset.tg);return}
+  const li=e.target.closest('li');if(li)act('sel',li.dataset.id)});
+$('#autoWire').addEventListener('click',()=>{const was=S.power;S.power=false;STEPS[S.exp].forEach(s=>X().wired.add(s.id));S.dialA=REC_DIAL[S.exp].A;S.dialV=REC_DIAL[S.exp].V;S.holdA=S.holdV=false;S.lampOn=true;S.sel=null;
+  update();toast('已按正确接法接好全部导线，量程已设为推荐档'+(was?'；接线前已关电源':'')+'。现在可以打开电源。')});
+$('#unwire').addEventListener('click',()=>{const was=S.power;S.power=false;X().wired.clear();S.sel=null;update();toast('已拆除全部接线和器件'+(was?'（先关了电源）':''))});
+$$('.views .b').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+
+fillDials();renderPresets();renderTable();renderTasks();update();
+setInterval(()=>{refreshMeters(true);if(window.SCENE)window.SCENE.sync(snapshot())},400);
+window.LAB={act,update,snapshot,S,STEPS,toast,circuit};
+}
+</script>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const LAB=window.LAB, stage=document.getElementById('stage');
+const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), PI=Math.PI;
+
+/* ---------- 渲染器 ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.domElement.className='gl';
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x24292c);
+scene.fog=new THREE.Fog(0x24292c,260,520);
+const camera=new THREE.PerspectiveCamera(36,1,0.5,1200);
+camera.position.set(34,58,100);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(-3,3,-6);controls.enableDamping=true;controls.dampingFactor=0.08;
+controls.minDistance=6;controls.maxDistance=240;controls.maxPolarAngle=1.48;
+const pmrem=new THREE.PMREMGenerator(renderer);
+scene.environment=pmrem.fromScene(new RoomEnvironment(renderer),0.04).texture;
+
+/* ---------- 程序纹理 ---------- */
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+function ctex(w,h,draw,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.userData.canvas=c;return t}
+const woodTex=ctex(2048,1024,(g,w,h)=>{
+  const planks=6;
+  for(let p=0;p<planks;p++){const y0=p*h/planks,ph=h/planks;const base=[150+rnd()*25,102+rnd()*18,60+rnd()*12];
+    g.fillStyle=`rgb(${base.map(Math.round)})`;g.fillRect(0,y0,w,ph);
+    for(let i=0;i<220;i++){const y=y0+rnd()*ph,a=0.05+rnd()*0.18,dark=rnd()<0.7,amp=2+rnd()*6,fr=0.002+rnd()*0.006,ph0=rnd()*9;
+      g.strokeStyle=dark?`rgba(70,40,18,${a})`:`rgba(210,160,110,${a*0.7})`;g.lineWidth=0.6+rnd()*2.2;g.beginPath();
+      for(let x=0;x<=w;x+=16){const yy=y+Math.sin(x*fr+ph0)*amp+Math.sin(x*fr*3.1)*amp*0.3;x?g.lineTo(x,yy):g.moveTo(x,yy)}g.stroke()}
+    if(rnd()<0.6){const kx=rnd()*w,ky=y0+ph*(0.3+rnd()*0.4);for(let r=26;r>2;r-=3){g.strokeStyle=`rgba(60,32,14,${0.12+0.02*(26-r)/3})`;g.lineWidth=1.4;g.beginPath();g.ellipse(kx,ky,r*2.2,r*0.7,0,0,7);g.stroke()}}
+    g.fillStyle='rgba(40,22,10,0.55)';g.fillRect(0,y0,w,2)}
+  const id=g.getImageData(0,0,w,h);for(let i=0;i<id.data.length;i+=4){const n=(rnd()-0.5)*14;id.data[i]+=n;id.data[i+1]+=n;id.data[i+2]+=n}g.putImageData(id,0,0)});
+woodTex.wrapS=woodTex.wrapT=THREE.RepeatWrapping;
+const matTex=ctex(1024,1024,(g,w,h)=>{g.fillStyle='#1d4a37';g.fillRect(0,0,w,h);
+  const id=g.getImageData(0,0,w,h);for(let i=0;i<id.data.length;i+=4){const n=(rnd()-0.5)*16;id.data[i]+=n*0.6;id.data[i+1]+=n;id.data[i+2]+=n*0.8}g.putImageData(id,0,0);
+  g.strokeStyle='rgba(255,255,255,0.05)';g.lineWidth=2;for(let i=0;i<=w;i+=64){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke()}});
+matTex.wrapS=matTex.wrapT=THREE.RepeatWrapping;matTex.repeat.set(2,1.1);
+const brushTex=ctex(512,512,(g,w,h)=>{g.fillStyle='#8c8c8c';g.fillRect(0,0,w,h);for(let i=0;i<2600;i++){const y=rnd()*h,v=110+rnd()*80;g.strokeStyle=`rgba(${v},${v},${v},${0.15+rnd()*0.3})`;g.lineWidth=0.5+rnd();g.beginPath();g.moveTo(rnd()*w-200,y);g.lineTo(rnd()*w+200,y+rnd()*1.5);g.stroke()}},false);
+brushTex.wrapS=brushTex.wrapT=THREE.RepeatWrapping;
+
+/* ---------- 材质 ---------- */
+const std=o=>new THREE.MeshStandardMaterial(o), phys=o=>new THREE.MeshPhysicalMaterial(o);
+const M={
+  alu:std({color:0xc9ccd0,metalness:0.85,roughness:0.42,roughnessMap:brushTex,map:brushTex}),
+  panel:std({color:0x2d3134,metalness:0.2,roughness:0.6}),
+  black:std({color:0x18191a,metalness:0.1,roughness:0.55}),
+  rubber:std({color:0x141414,roughness:0.9}),
+  nickel:std({color:0xd6d6d2,metalness:1,roughness:0.22}),
+  brass:std({color:0xd8b25a,metalness:1,roughness:0.3}),
+  chrome:std({color:0xe8e8e8,metalness:1,roughness:0.12}),
+  tin:std({color:0xcfd2d4,metalness:1,roughness:0.3}),
+  knob:std({color:0x1f2123,metalness:0.05,roughness:0.5}),
+  yellow:std({color:0xf0b400,roughness:0.78,metalness:0}),
+  dmmBody:std({color:0x2a2d30,roughness:0.55}),
+  red:std({color:0xb3170e,roughness:0.42}),green:std({color:0x1d7a36,roughness:0.42}),
+  lampPaint:std({color:0x2e3a37,metalness:0.55,roughness:0.38}),
+  glass:phys({color:0xffffff,metalness:0,roughness:0.04,transparent:true,opacity:0.16,clearcoat:1}),
+};
+const ghostMat=new THREE.MeshBasicMaterial({color:0x29c6ff,transparent:true,opacity:0.42,depthWrite:false});
+function mesh(geo,mat,cast=true,recv=true){const m=new THREE.Mesh(geo,mat);m.castShadow=cast;m.receiveShadow=recv;return m}
+function cylBetween(a,b,r,mat,seg=16,r2){const d=b.clone().sub(a),len=d.length();const m=mesh(new THREE.CylinderGeometry(r2??r,r,len,seg),mat);m.position.copy(a).add(b).multiplyScalar(0.5);m.quaternion.setFromUnitVectors(V3(0,1,0),d.normalize());return m}
+const act=(o,name,arg,tip)=>{o.userData.act={name,arg,tip};return o};
+
+/* ---------- 七段数码管 ---------- */
+const SEG={'0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc','5':'afgcd','6':'afgedc','7':'abc','8':'abcdefg','9':'abcdfg','-':'g',' ':'','O':'abcdef','L':'fed'};
+function draw7(g,str,x0,y0,h,on,off,ndig){
+  const cells=[];for(const ch of str){if(ch==='.'&&cells.length)cells[cells.length-1].dp=true;else cells.push({ch,dp:false})}
+  while(cells.length<ndig)cells.unshift({ch:' ',dp:false});
+  const w=h*0.52,t=h*0.115,sp=h*0.78,gp=t*0.18;
+  g.save();g.transform(1,0,-0.09,1,y0*0.09+h*0.09,0);
+  const hs=(x1,x2,y,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(x1+gp,y);g.lineTo(x1+t/2+gp,y-t/2);g.lineTo(x2-t/2-gp,y-t/2);g.lineTo(x2-gp,y);g.lineTo(x2-t/2-gp,y+t/2);g.lineTo(x1+t/2+gp,y+t/2);g.closePath();g.fill()};
+  const vs=(x,y1,y2,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(x,y1+gp);g.lineTo(x+t/2,y1+t/2+gp);g.lineTo(x+t/2,y2-t/2-gp);g.lineTo(x,y2-gp);g.lineTo(x-t/2,y2-t/2-gp);g.lineTo(x-t/2,y1+t/2+gp);g.closePath();g.fill()};
+  cells.forEach((cl,i)=>{const x=x0+i*sp,y=y0,act=SEG[cl.ch]||'';
+    const S={a:c=>hs(x,x+w,y,c),b:c=>vs(x+w,y,y+h/2,c),c:c=>vs(x+w,y+h/2,y+h,c),d:c=>hs(x,x+w,y+h,c),e:c=>vs(x,y+h/2,y+h,c),f:c=>vs(x,y,y+h/2,c),g:c=>hs(x,x+w,y+h/2,c)};
+    if(off)for(const k in S)S[k](off);for(const k of act)S[k](on);
+    if(cl.dp||off){g.fillStyle=cl.dp?on:off;g.beginPath();g.arc(x+w+t*1.25,y+h+t*0.1,t*0.62,0,7);g.fill()}});
+  g.restore();
+}
+
+/* ---------- 场景：墙、地、实验台 ---------- */
+const wall=mesh(new THREE.PlaneGeometry(600,260),std({color:0xbfc6bf,roughness:0.95}),false,true);wall.position.set(0,90,-70);scene.add(wall);
+const floor=mesh(new THREE.PlaneGeometry(600,400),std({color:0x5a5f5c,roughness:0.9}),false,true);floor.rotation.x=-PI/2;floor.position.y=-78;scene.add(floor);
+const benchTop=mesh(new THREE.BoxGeometry(180,4,88),[std({color:0x6f4a28,roughness:0.7}),std({color:0x6f4a28,roughness:0.7}),std({map:woodTex,roughness:0.62,bumpMap:woodTex,bumpScale:0.04}),std({color:0x4a3018}),std({color:0x7a522d,roughness:0.7}),std({color:0x7a522d})],true,true);
+benchTop.position.y=-2;scene.add(benchTop);
+woodTex.repeat.set(1,1);
+for(const [x,z] of [[-84,-38],[84,-38],[-84,38],[84,38]]){const l=mesh(new THREE.BoxGeometry(5,74,5),std({color:0x3c3f42,metalness:0.6,roughness:0.45}));l.position.set(x,-41,z);scene.add(l)}
+const mat=mesh(new THREE.BoxGeometry(118,0.2,64),std({map:matTex,roughness:0.86,color:0xffffff}),false,true);mat.position.set(0,0.1,0);scene.add(mat);
+const snap=mesh(new THREE.CylinderGeometry(0.6,0.6,0.35,24),M.nickel);snap.position.set(55,0.3,28);scene.add(snap);
+
+/* ---------- 灯光 ---------- */
+scene.add(new THREE.HemisphereLight(0xeef2ff,0x3a2c20,0.35));
+const sun=new THREE.DirectionalLight(0xfff1e0,1.7);sun.position.set(45,95,55);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-85,right:85,top:65,bottom:-65,near:10,far:260});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;sun.shadow.radius=4;
+scene.add(sun);
+const fill=new THREE.DirectionalLight(0xdfe8ff,0.35);fill.position.set(-60,40,90);scene.add(fill);
+
+/* ---------- 面包板 ---------- */
+const BB=V3(0,0.2,10),BBH=0.85,PITCH=0.254,BW=16.5,BD=5.5;
+const ROWZ={a:1.397,b:1.143,c:0.889,d:0.635,e:0.381,f:-0.381,g:-0.635,h:-0.889,i:-1.143,j:-1.397,'+':-2.42,'-':-2.17,'n-':2.17,'n+':2.42};
+const hole=(c,r)=>V3(BB.x+(c-32)*PITCH,BB.y+BBH,BB.z+ROWZ[r]);
+// 830 孔面包板：分体电源轨 + 中央凹槽 + 倒角孔 + 孔内弹片 + 背胶
+const railOK=c=>c>=3&&c<=61&&(c-3)%6!==5;
+const BK=3072/BW; // 每厘米像素
+const bbMaps=(()=>{
+  const W=3072,H=Math.round(BD*BK);
+  const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c};
+  const cC=mk(),cN=mk(),cO=mk(),gC=cC.getContext('2d'),gN=cN.getContext('2d'),gO=cO.getContext('2d');
+  const px=x=>(x+BW/2)*BK,pz=z=>(z+BD/2)*BK;
+  // 底色：微黄的 ABS 白，带轻微斑驳
+  gC.fillStyle='#f1efe7';gC.fillRect(0,0,W,H);
+  for(let i=0;i<70;i++){const x=rnd()*W,y=rnd()*H,r=40+rnd()*220,gr=gC.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${rnd()<.5?150:200},${140},${110},${0.025+rnd()*0.035})`);gr.addColorStop(1,'rgba(0,0,0,0)');gC.fillStyle=gr;gC.fillRect(x-r,y-r,2*r,2*r)}
+  gN.fillStyle='rgb(128,128,255)';gN.fillRect(0,0,W,H);
+  gO.fillStyle='rgb(255,120,0)';gO.fillRect(0,0,W,H);
+  // 印刷：电源轨红蓝线
+  const line=(z,col)=>{gC.fillStyle=col;gC.fillRect(px(-7.75),pz(z)-7,px(7.75)-px(-7.75),14)};
+  line(-2.62,'#c9281e');line(-1.985,'#1f4fb5');line(1.985,'#1f4fb5');line(2.62,'#c9281e');
+  gC.textAlign='center';gC.textBaseline='middle';
+  const sym=(t,x,z,col)=>{gC.fillStyle=col;gC.font='bold 44px Arial';gC.fillText(t,px(x),pz(z))};
+  for(const s of [-1,1]){sym('+',s*7.98,-2.42,'#c9281e');sym('−',s*7.98,-2.17,'#1f4fb5');sym('−',s*7.98,2.17,'#1f4fb5');sym('+',s*7.98,2.42,'#c9281e')}
+  // 印刷：列号、行字母（灰色模印）
+  gC.fillStyle='#8b8a84';gC.font='30px Arial';
+  for(let c=1;c<=63;c++)if(c===1||c%5===0){const x=px((c-32)*PITCH);gC.fillText(c,x,pz(-1.63));gC.fillText(c,x,pz(1.63))}
+  gC.font='32px Arial';for(const r of 'abcdefghij'){gC.fillText(r,px(-8.08),pz(ROWZ[r]));gC.fillText(r,px(8.08),pz(ROWZ[r]))}
+  // 孔：方形倒角漏斗 + 深色孔腔 + 孔内金属弹片
+  const o=13.5,i=8.5;
+  const quad=(g,pts,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(pts[0],pts[1]);for(let k=2;k<pts.length;k+=2)g.lineTo(pts[k],pts[k+1]);g.closePath();g.fill()};
+  const drawHole=(x,z,vert)=>{const cx=px(x),cy=pz(z);
+    const L=[cx-o,cy-o,cx-i,cy-i,cx-i,cy+i,cx-o,cy+o],Rr=[cx+o,cy-o,cx+i,cy-i,cx+i,cy+i,cx+o,cy+o],T=[cx-o,cy-o,cx+o,cy-o,cx+i,cy-i,cx-i,cy-i],B=[cx-o,cy+o,cx+o,cy+o,cx+i,cy+i,cx-i,cy+i];
+    quad(gC,L,'#c9c7bf');quad(gC,Rr,'#d8d6ce');quad(gC,T,'#bdbbb3');quad(gC,B,'#dedcd4');
+    quad(gN,L,'rgb(215,128,205)');quad(gN,Rr,'rgb(41,128,205)');quad(gN,T,'rgb(128,41,205)');quad(gN,B,'rgb(128,215,205)');
+    quad(gO,L,'rgb(170,150,0)');quad(gO,Rr,'rgb(185,150,0)');quad(gO,T,'rgb(150,150,0)');quad(gO,B,'rgb(190,150,0)');
+    gC.fillStyle='#121211';gC.fillRect(cx-i,cy-i,2*i,2*i);gO.fillStyle='rgb(25,235,0)';gO.fillRect(cx-i,cy-i,2*i,2*i);
+    // 弹片两片簧舌（端子区沿列方向，电源轨沿行方向）
+    gC.fillStyle='#4d4c48';gO.fillStyle='rgb(70,120,255)';
+    for(const s of [-1,1]){if(vert){gC.fillRect(cx+s*3.6-0.8,cy-i+2,1.6,2*i-4);gO.fillRect(cx+s*3.6-0.8,cy-i+2,1.6,2*i-4)}else{gC.fillRect(cx-i+2,cy+s*3.6-0.8,2*i-4,1.6);gO.fillRect(cx-i+2,cy+s*3.6-0.8,2*i-4,1.6)}}};
+  for(let c=1;c<=63;c++){const x=(c-32)*PITCH;for(const r of 'abcdefghij')drawHole(x,ROWZ[r],true);
+    if(railOK(c))for(const r of ['+','-','n+','n-'])drawHole(x,ROWZ[r],false)}
+  // 表面细微注塑纹理（粗糙度噪声）
+  const id=gO.getImageData(0,0,W,H),d=id.data;for(let k=0;k<d.length;k+=4){if(d[k]===255)d[k+1]=Math.max(0,Math.min(255,d[k+1]+(rnd()-0.5)*40))}gO.putImageData(id,0,0);
+  const tC=new THREE.CanvasTexture(cC);tC.colorSpace=THREE.SRGBColorSpace;
+  const tN=new THREE.CanvasTexture(cN),tO=new THREE.CanvasTexture(cO);
+  for(const t of [tC,tN,tO])t.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  return {tC,tN,tO};
+})();
+const bbSide=phys({color:0xeeece4,roughness:0.5,clearcoat:0.15,clearcoatRoughness:0.5});
+const bbTop=phys({map:bbMaps.tC,normalMap:bbMaps.tN,normalScale:new THREE.Vector2(1.1,1.1),aoMap:bbMaps.tO,roughnessMap:bbMaps.tO,metalnessMap:bbMaps.tO,roughness:1,metalness:1,aoMapIntensity:1,clearcoat:0.12,clearcoatRoughness:0.55});
+const breadboard=new THREE.Group();
+const TAPE=0.05,BH0=BB.y+TAPE,PH0=BBH-TAPE;
+function bbPart(z0,z1){const d=z1-z0,zc=(z0+z1)/2;
+  const body=mesh(new RoundedBoxGeometry(BW,PH0,d,2,0.05),bbSide);body.position.set(BB.x,BH0+PH0/2,BB.z+zc);breadboard.add(body);
+  const pg=new THREE.PlaneGeometry(BW-0.1,d-0.1);pg.rotateX(-PI/2);
+  const pos=pg.attributes.position,uv=pg.attributes.uv;
+  for(let k=0;k<pos.count;k++){const x=pos.getX(k),z=pos.getZ(k)+zc;uv.setXY(k,(x+BW/2)/BW,1-(z+BD/2)/BD)}
+  const top=mesh(pg,bbTop,false,true);top.position.set(BB.x,BB.y+BBH+0.001,BB.z+zc);breadboard.add(top);
+  act(body,'view','close','面包板（点击看器件特写）');act(top,'view','close','面包板（点击看器件特写）');}
+bbPart(-2.75,-1.87);bbPart(-1.83,-0.135);bbPart(0.135,1.83);bbPart(1.87,2.75);
+// 中央凹槽底与分体缝底
+{const fl=mesh(new THREE.BoxGeometry(BW-0.12,0.3,0.28),std({color:0xb4b2a9,roughness:0.75}),false,true);fl.position.set(BB.x,BH0+0.15,BB.z);breadboard.add(fl);
+ for(const z of [-1.85,1.85]){const s=mesh(new THREE.BoxGeometry(BW-0.06,0.55,0.06),std({color:0x9a988f,roughness:0.8}),false,true);s.position.set(BB.x,BH0+0.27,BB.z+z);breadboard.add(s)}}
+// 侧面燕尾榫（拼接用）与背胶
+for(let k=0;k<5;k++){const x=-6.6+k*3.3;
+  const t=mesh(new THREE.CylinderGeometry(0.16,0.24,0.55,4,1),bbSide);t.rotation.y=PI/4;t.scale.set(1,1,0.55);t.position.set(BB.x+x,BH0+0.32,BB.z-BD/2-0.07);breadboard.add(t);
+  const sl=mesh(new THREE.BoxGeometry(0.3,0.5,0.06),std({color:0xd9d7cf,roughness:0.7}),false,false);sl.position.set(BB.x+x,BH0+0.3,BB.z+BD/2-0.025);breadboard.add(sl)}
+const tape=mesh(new THREE.BoxGeometry(BW-0.05,TAPE,BD-0.05),std({color:0xe6dcc0,roughness:0.85}),false,true);tape.position.set(BB.x,BB.y+TAPE/2,BB.z);breadboard.add(tape);
+scene.add(breadboard);
+
+/* ---------- 直流稳压电源 ---------- */
+function knurlGeo(r,depth,n=32){const s=new THREE.Shape();for(let i=0;i<=n*2;i++){const a=i/(n*2)*PI*2,rr=i%2?r:r*0.93;const x=Math.cos(a)*rr,y=Math.sin(a)*rr;i?s.lineTo(x,y):s.moveTo(x,y)}
+  return new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:true,bevelThickness:0.08,bevelSize:0.06,bevelSegments:2,curveSegments:2})}
+function makeKnob(r){const k=new THREE.Group();const body=mesh(knurlGeo(r,1.1),M.knob);k.add(body);
+  const cap=mesh(new THREE.CylinderGeometry(r*0.72,r*0.72,0.22,40),M.alu);cap.rotation.x=PI/2;cap.position.z=1.22;k.add(cap);
+  const ptr=mesh(new THREE.BoxGeometry(0.16,r*0.62,0.06),std({color:0xf4f4f4,roughness:0.4}));ptr.position.set(0,r*0.38,1.35);k.add(ptr);return k}
+function makePost(col){const p=new THREE.Group();
+  const nut=mesh(new THREE.CylinderGeometry(0.78,0.78,0.28,6),M.nickel);nut.rotation.x=PI/2;nut.position.z=0.14;p.add(nut);
+  const collar=mesh(new THREE.CylinderGeometry(0.6,0.66,1.3,28),std({color:col,roughness:0.35}));collar.rotation.x=PI/2;collar.position.z=0.93;p.add(collar);
+  for(let i=0;i<3;i++){const rg=mesh(new THREE.TorusGeometry(0.62,0.04,6,28),std({color:col,roughness:0.35}));rg.position.z=0.55+i*0.3;p.add(rg)}
+  const tip=mesh(new THREE.CylinderGeometry(0.3,0.3,0.45,20),M.brass);tip.rotation.x=PI/2;tip.position.z=1.8;p.add(tip);
+  const tipEnd=new THREE.Object3D();tipEnd.position.z=2.02;p.add(tipEnd);p.userData.tip=tipEnd;return p}
+const psu=new THREE.Group();scene.add(psu);
+const PW=24,PH=13,PD=28,PF=0.8;
+{
+  const house=mesh(new RoundedBoxGeometry(PW,PH,PD,4,0.6),M.alu);house.position.y=PF+PH/2;psu.add(house);act(house,'view','psu','直流稳压电源（点击看特写）');
+  for(const [x,z] of [[-PW/2+2,-PD/2+2],[PW/2-2,-PD/2+2],[-PW/2+2,PD/2-2],[PW/2-2,PD/2-2]]){const f=mesh(new THREE.CylinderGeometry(1,1.1,PF,20),M.rubber);f.position.set(x,PF/2,z);psu.add(f)}
+  for(const s of [-1,1])for(let r=0;r<4;r++)for(let c=0;c<7;c++){const v=mesh(new THREE.BoxGeometry(0.1,0.32,2.4),M.black,false,false);v.position.set(s*(PW/2+0.01),PF+PH-3.2-r*1.1,-PD/2+5+c*3);psu.add(v)}
+  const bez=mesh(new THREE.BoxGeometry(PW-0.4,PH-0.4,0.5),M.panel);bez.position.set(0,PF+PH/2,PD/2+0.05);psu.add(bez);
+}
+const PZ=PD/2+0.31,PY=PF+PH/2; // 面板平面
+const P=(x,y,z=0)=>V3(x,PY+y,PZ+z);
+const psuPanelTex=ctex(1150,600,(g,w,h)=>{
+  const px=x=>(x+11.5)*50,py=y=>(6-y)*50;
+  const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#3a3e42');gr.addColorStop(1,'#2c2f32');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  g.fillStyle='#1d1f21';g.fillRect(px(-10.1),py(5.2),px(-1.1)-px(-10.1),py(1.4)-py(5.2));g.fillRect(px(1.1),py(5.2),px(10.1)-px(1.1),py(1.4)-py(5.2));
+  g.fillStyle='#d9dde0';g.textAlign='center';g.textBaseline='middle';
+  const scale=(cx,cy,labels,title,sub)=>{for(let i=0;i<=50;i++){const a=(-135+270*i/50)*PI/180,long=i%5===0,r1=1.68,r2=long?2.15:1.95;
+      g.strokeStyle='#cfd3d6';g.lineWidth=long?2.4:1.2;g.beginPath();g.moveTo(px(cx+Math.sin(a)*r1),py(cy+Math.cos(a)*r1));g.lineTo(px(cx+Math.sin(a)*r2),py(cy+Math.cos(a)*r2));g.stroke()}
+    g.font='bold 19px Arial';labels.forEach(([t,f])=>{const a=(-135+270*f)*PI/180;g.fillText(t,px(cx+Math.sin(a)*2.55),py(cy+Math.cos(a)*2.55))});
+    g.font='bold 20px Arial';g.fillText(title,px(cx),py(cy-2.75));g.font='17px "Noto Sans SC",sans-serif';g.fillText(sub,px(cx),py(cy-3.25))};
+  scale(-6.8,-0.9,[['0',0],['2',0.2],['4',0.4],['6',0.6],['8',0.8],['10',1]],'VOLTAGE','电压');
+  scale(-1.0,-0.9,[['MIN',0],['MAX',1]],'CURRENT','限流');
+  g.font='bold 18px Arial';g.fillText('POWER',px(-10.2),py(-2.55));g.font='15px Arial';g.fillText('I / O',px(-10.2),py(-5.35));
+  [[4.2,'#d12a1f','+'],[6.9,'#1d8a3c','GND'],[9.6,'#ddd','−']].forEach(([x,c,t])=>{g.strokeStyle=c;g.lineWidth=3;g.beginPath();g.arc(px(x),py(-2.9),46,0,7);g.stroke();g.fillStyle=c==='#ddd'?'#e8e8e8':c;g.font='bold 26px Arial';g.fillText(t,px(x),py(-1.4))});
+  g.fillStyle='#d9dde0';g.font='bold 16px Arial';g.fillText('OUTPUT  0–10 V / 0.5 A',px(6.9),py(-0.6));
+  g.font='bold 15px Arial';g.fillText('CV',px(0),py(3.45));g.fillText('CC',px(0),py(2.05));
+  g.font='bold 18px Arial';g.textAlign='left';g.fillText('LPS-1005D',px(-7.6),py(-5.25));g.font='16px "Noto Sans SC",sans-serif';g.fillText('直流稳压电源 · DC POWER SUPPLY',px(-4.6),py(-5.25));
+});
+const panelPlane=mesh(new THREE.PlaneGeometry(23,12),std({map:psuPanelTex,roughness:0.55,metalness:0.15}),false,true);panelPlane.position.copy(P(0,0,0));psu.add(panelPlane);
+function ledScreen(w,h,bg){const t=ctex(512,192,g=>{g.fillStyle=bg;g.fillRect(0,0,512,192)});const m=mesh(new THREE.PlaneGeometry(w,h),std({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:1.4,roughness:0.25}),false,false);m.userData.noGlow=true;m.userData.tex=t;return m}
+const scrV=ledScreen(8.4,3.4,'#170505');scrV.position.copy(P(-5.6,3.3,0.03));psu.add(scrV);
+const scrA=ledScreen(8.4,3.4,'#03140a');scrA.position.copy(P(5.6,3.3,0.03));psu.add(scrA);
+for(const s of [scrV,scrA]){const gl=mesh(new THREE.PlaneGeometry(8.6,3.6),M.glass,false,false);gl.position.copy(s.position).add(V3(0,0,0.06));gl.userData.noGlow=true;psu.add(gl)}
+function drawLED(scr,text,unit,on,col,offc,bg){const c=scr.userData.tex.userData.canvas,g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,512,192);
+  draw7(g,on?text:'    ',36,32,118,col,offc,4);g.fillStyle=on?'rgba(230,230,230,.55)':'rgba(120,120,120,.35)';g.font='bold 40px Arial';g.fillText(unit,452,150);scr.userData.tex.needsUpdate=true}
+const vKnob=makeKnob(1.45);vKnob.position.copy(P(-6.8,-0.9,0));psu.add(vKnob);act(vKnob,'vstep',0.5,'电压旋钮：点击 +0.5 V，Shift+点击 −0.5 V，鼠标停在上面滚轮微调');
+const iKnob=makeKnob(1.45);iKnob.position.copy(P(-1.0,-0.9,0));psu.add(iKnob);act(iKnob,'ilim',1,'限流旋钮：点击切换限流档位');
+const ledCV=mesh(new THREE.SphereGeometry(0.2,16,10),std({color:0x0d2a12,emissive:0x2bff5c,emissiveIntensity:0}));ledCV.position.copy(P(0,4.0,0.05));ledCV.userData.noGlow=true;psu.add(ledCV);
+const ledCC=mesh(new THREE.SphereGeometry(0.2,16,10),std({color:0x2a0d0d,emissive:0xff3a22,emissiveIntensity:0}));ledCC.position.copy(P(0,2.6,0.05));ledCC.userData.noGlow=true;psu.add(ledCC);
+const swFrame=mesh(new THREE.BoxGeometry(1.7,2.3,0.35),M.black);swFrame.position.copy(P(-10.2,-3.95,0.1));psu.add(swFrame);
+const ioTex=ctex(64,96,g=>{g.fillStyle='#b8170d';g.fillRect(0,0,64,96);g.fillStyle='#f4e0dc';g.font='bold 30px Arial';g.textAlign='center';g.fillText('I',32,34);g.beginPath();g.lineWidth=4;g.strokeStyle='#f4e0dc';g.arc(32,70,10,0,7);g.stroke()});
+const rocker=mesh(new THREE.BoxGeometry(1.35,1.95,0.5),[M.red,M.red,M.red,M.red,std({map:ioTex,roughness:0.4}),M.red]);rocker.position.copy(P(-10.2,-3.95,0.35));psu.add(rocker);
+act(rocker,'power',null,'电源开关（点击开/关）');act(swFrame,'power',null,'电源开关（点击开/关）');
+const pwrLed=mesh(new THREE.SphereGeometry(0.22,16,10),std({color:0x1a2a1a,emissive:0x40ff70,emissiveIntensity:0}));pwrLed.position.copy(P(-8.6,-2.9,0.05));pwrLed.userData.noGlow=true;psu.add(pwrLed);
+const postP=makePost(0xc4180f);postP.position.copy(P(4.2,-2.9,0));psu.add(postP);
+const postG=makePost(0x1d7a36);postG.position.copy(P(6.9,-2.9,0));psu.add(postG);
+const postN=makePost(0x151515);postN.position.copy(P(9.6,-2.9,0));psu.add(postN);
+act(postP,'view','psu','正极 (+) 接线柱');act(postN,'view','psu','负极 (−) 接线柱');act(postG,'view','psu','机壳地 GND（本实验不用）');
+psu.position.set(-30,0,-8);psu.rotation.y=0.38;
+// 电源线
+{const c=new THREE.CatmullRomCurve3([V3(-38,4,-22),V3(-44,1,-32),V3(-52,0.5,-42),V3(-60,0.5,-46)]);scene.add(mesh(new THREE.TubeGeometry(c,40,0.35,10),M.black))}
+
+/* ---------- 数字万用表 ---------- */
+const DANG={OFF:0,V2:35,V20:62,V200:89,A2u:-35,A200u:-62,A2m:-89,A20m:-116,A200m:-143};
+const DLAB={OFF:'OFF',V2:'2',V20:'20',V200:'200',A2u:'2µ',A200u:'200µ',A2m:'2m',A20m:'20m',A200m:'200m'};
+function buildDMM(key,tag){
+  const outer=new THREE.Group(),inner=new THREE.Group();outer.add(inner);
+  const W=9.2,H=18.5,D=3.6;
+  const hol=mesh(new RoundedBoxGeometry(W+1.5,H+1.5,D+0.9,5,0.85),M.yellow);hol.position.set(0,(H+1.5)/2,-(D+0.9)/2);inner.add(hol);
+  const body=mesh(new RoundedBoxGeometry(W,H,0.9,3,0.3),M.dmmBody);body.position.set(0,(H+1.5)/2,0.1);inner.add(body);
+  const Y0=0.75,FZ=0.56;
+  const face=ctex(460,925,(g,w,h)=>{const px=x=>(x+4.6)*50,py=y=>(18.5-y)*50;
+    const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#33373b');gr.addColorStop(1,'#26292c');g.fillStyle=gr;g.fillRect(0,0,w,h);
+    g.fillStyle='#151719';g.fillRect(px(-3.95),py(16.85),px(3.95)-px(-3.95),py(12.95)-py(16.85));
+    g.fillStyle='#e7e9ea';g.textAlign='center';g.textBaseline='middle';g.font='bold 22px Arial';g.fillText('DM-3½',px(-1.8),py(17.7));
+    g.font='18px "Noto Sans SC",sans-serif';g.fillText('数字万用表',px(1.6),py(17.7));
+    g.fillStyle='#f0b400';g.beginPath();g.arc(px(3.7),py(17.7),17,0,7);g.fill();g.fillStyle='#111';g.font='bold 22px Arial';g.fillText(tag,px(3.7),py(17.7)+1);
+    g.fillStyle='#cfd3d6';g.font='bold 15px Arial';g.fillText('HOLD',px(-2.4),py(11.25));g.fillText('LIGHT',px(2.4),py(11.25));
+    const cx=0,cy=7;
+    g.strokeStyle='#5a5f63';g.lineWidth=3;g.beginPath();g.arc(px(cx),py(cy),2.75*50,0,7);g.stroke();
+    g.lineWidth=6;g.strokeStyle='#c43a2a';g.beginPath();g.arc(px(cx),py(cy),3.05*50,(-90+25)*PI/180,(-90+100)*PI/180);g.stroke();
+    g.strokeStyle='#2f7bc0';g.beginPath();g.arc(px(cx),py(cy),3.05*50,(-90-152)*PI/180,(-90-25)*PI/180);g.stroke();
+    for(const k in DANG){const a=DANG[k]*PI/180;g.strokeStyle='#e6e8e9';g.lineWidth=2.5;g.beginPath();g.moveTo(px(cx+Math.sin(a)*2.5),py(cy+Math.cos(a)*2.5));g.lineTo(px(cx+Math.sin(a)*2.85),py(cy+Math.cos(a)*2.85));g.stroke();
+      g.fillStyle=k==='OFF'?'#e6e8e9':'#f2f3f3';g.font=(k==='OFF'?'bold ':'')+'19px Arial';g.fillText(DLAB[k],px(cx+Math.sin(a)*3.6),py(cy+Math.cos(a)*3.55))}
+    g.font='bold 24px Arial';g.fillStyle='#ff8a73';g.fillText('V⎓',px(3.85),py(10.4));g.fillStyle='#8cc3ff';g.fillText('A⎓',px(-3.85),py(10.4));
+    g.font='bold 14px Arial';g.fillStyle='#e0e2e3';[['10A',-3.3],['mA µA',-1.1],['COM',1.1],['VΩ',3.3]].forEach(([t,x])=>g.fillText(t,px(x),py(0.62+Y0-0.75)));
+    g.fillStyle='#9aa0a4';g.font='11px Arial';g.fillText('MAX 400mA FUSED',px(-1.1),py(2.95))});
+  const facePl=mesh(new THREE.PlaneGeometry(W-0.2,H-0.2),std({map:face,roughness:0.6}),false,true);facePl.position.set(0,(H+1.5)/2,FZ);inner.add(facePl);
+  const F=(x,y,z=0)=>V3(x,Y0+y,FZ+z);
+  const lt=ctex(512,230,()=>{});const lcd=mesh(new THREE.PlaneGeometry(7.6,3.6),std({map:lt,roughness:0.3,emissive:0x8cffb0,emissiveMap:lt,emissiveIntensity:0}),false,false);
+  lcd.position.copy(F(0,14.9,0.02));lcd.userData.noGlow=true;lcd.userData.tex=lt;inner.add(lcd);
+  const lg=mesh(new THREE.PlaneGeometry(7.8,3.8),M.glass,false,false);lg.position.copy(F(0,14.9,0.06));lg.userData.noGlow=true;inner.add(lg);
+  const bH=mesh(new RoundedBoxGeometry(1.9,0.75,0.35,2,0.12),std({color:0x5c6266,roughness:0.5}));bH.position.copy(F(-2.4,12.0,0.15));inner.add(bH);
+  const bL=mesh(new RoundedBoxGeometry(1.9,0.75,0.35,2,0.12),std({color:0x5c6266,roughness:0.5}));bL.position.copy(F(2.4,12.0,0.15));inner.add(bL);
+  act(bH,'hold'+key,null,'HOLD 读数保持（点击切换）');act(bL,'bl'+key,null,'LIGHT 背光（点击切换）');
+  const dial=new THREE.Group();dial.position.copy(F(0,7,0));inner.add(dial);
+  const db=mesh(new THREE.CylinderGeometry(2.3,2.4,0.6,48),std({color:0x3b3f43,roughness:0.5}));db.rotation.x=PI/2;db.position.z=0.3;dial.add(db);
+  const grip=mesh(new RoundedBoxGeometry(1.2,4.3,0.9,3,0.3),std({color:0x45494e,roughness:0.45}));grip.position.z=0.75;dial.add(grip);
+  const ptr=mesh(new THREE.BoxGeometry(0.22,1.0,0.05),std({color:0xffffff,roughness:0.4}));ptr.position.set(0,1.55,1.21);dial.add(ptr);
+  act(db,'dial'+key,1,'量程转盘：点击顺时针一档，Shift+点击逆时针');act(grip,'dial'+key,1,'量程转盘：点击顺时针一档，Shift+点击逆时针');
+  const jacks={};
+  [['10A',-3.3,0xb3170e],['mA',-1.1,0xb3170e],['COM',1.1,0x151515],['VO',3.3,0xb3170e]].forEach(([n,x,c])=>{
+    const j=new THREE.Group();j.position.copy(F(x,1.75,0));
+    const ring=mesh(new THREE.CylinderGeometry(0.55,0.6,0.35,28),std({color:c,roughness:0.4}));ring.rotation.x=PI/2;ring.position.z=0.17;j.add(ring);
+    const holeM=mesh(new THREE.CylinderGeometry(0.22,0.22,0.06,16),M.black);holeM.rotation.x=PI/2;holeM.position.z=0.36;j.add(holeM);
+    const tip=new THREE.Object3D();tip.position.z=0.38;j.add(tip);j.userData.tip=tip;inner.add(j);jacks[n]=j});
+  inner.position.set(0,0,0);
+  outer.userData={lcd,dial,jacks,bH,bL};
+  return outer;
+}
+const dmmA=buildDMM('A','A');dmmA.position.set(18,0,-8);dmmA.rotation.set(0,-0.3,0);dmmA.children[0].rotation.x=-0.3;scene.add(dmmA);
+const dmmV=buildDMM('V','V');dmmV.position.set(31,0,-4.5);dmmV.rotation.set(0,-0.45,0);dmmV.children[0].rotation.x=-0.3;scene.add(dmmV);
+act(dmmA.children[0].children[0],'view','meters','左表：电流表（点击看仪表特写）');act(dmmV.children[0].children[0],'view','meters','右表：电压表（点击看仪表特写）');
+function drawLCD(m,str,unit,hold,on){const c=m.userData.tex.userData.canvas,g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,230);gr.addColorStop(0,'#bec8ab');gr.addColorStop(1,'#a9b494');g.fillStyle=gr;g.fillRect(0,0,512,230);
+  if(on){const ink='#1a1f18',ghost='rgba(60,70,50,0.07)';
+    g.fillStyle=ink;g.font='bold 22px Arial';g.fillText('DC',18,34);if(hold){g.fillText('HOLD',420,34)}
+    if(str[0]==='-'){g.fillRect(22,112,40,13)}
+    draw7(g,str.slice(1),78,52,124,ink,ghost,4);g.font='bold 34px Arial';g.fillText(unit,436,200)}
+  m.userData.tex.needsUpdate=true}
+
+/* ---------- 台灯 ---------- */
+const lamp=new THREE.Group();scene.add(lamp);
+const LB=V3(-5,0,-25),LT=hole(31,'f').add(V3(0,0.9,0));
+const J1=LB.clone().add(V3(0,3.4,0)),J2=V3(-7,32,-18),LH=V3(-3,24,1.5);
+{
+  const base=mesh(new THREE.CylinderGeometry(6.6,7.2,1.8,56),M.lampPaint);base.position.copy(LB).add(V3(0,0.9,0));lamp.add(base);
+  const ring=mesh(new THREE.TorusGeometry(6.9,0.12,8,64),M.chrome);ring.rotation.x=PI/2;ring.position.copy(LB).add(V3(0,1.65,0));lamp.add(ring);
+  const post=mesh(new THREE.CylinderGeometry(1.1,1.5,2.2,24),M.lampPaint);post.position.copy(LB).add(V3(0,2.6,0));lamp.add(post);
+  const jc=mesh(new THREE.CylinderGeometry(0.9,0.9,2.6,24),M.chrome);jc.rotation.z=PI/2;jc.position.copy(J1);lamp.add(jc);
+  const jc2=jc.clone();jc2.position.copy(J2);lamp.add(jc2);
+  const side=V3(1,0,0);
+  for(const s of [-0.75,0.75]){lamp.add(cylBetween(J1.clone().add(side.clone().multiplyScalar(s)),J2.clone().add(side.clone().multiplyScalar(s)),0.28,M.chrome));
+    lamp.add(cylBetween(J2.clone().add(side.clone().multiplyScalar(s)),LH.clone().add(side.clone().multiplyScalar(s)),0.25,M.chrome))}
+  const spring=(a,b,off)=>{const d=b.clone().sub(a),len=d.length(),q=new THREE.Quaternion().setFromUnitVectors(V3(0,1,0),d.clone().normalize());
+    const pts=[];for(let i=0;i<=360;i++){const t=i/360,ang=t*len*5.5;pts.push(V3(Math.cos(ang)*0.35,t*len,Math.sin(ang)*0.35).applyQuaternion(q).add(a).add(off))}
+    lamp.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),720,0.06,6),M.chrome))};
+  spring(J1.clone().lerp(J2,0.18),J1.clone().lerp(J2,0.75),V3(0,0,1.3));
+  spring(J2.clone().lerp(LH,0.15),J2.clone().lerp(LH,0.7),V3(0,0.9,0));
+  const sw=mesh(new THREE.CylinderGeometry(0.75,0.85,0.7,24),std({color:0x222,roughness:0.4}));sw.position.copy(LB).add(V3(3.6,2.05,3.6));lamp.add(sw);act(sw,'lamp',null,'台灯开关（点击开/关）');
+  lamp.userData.sw=sw;
+  // 电源线
+  lamp.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([LB.clone().add(V3(-5,0.8,-4)),V3(-20,0.5,-30),V3(-26,0.5,-44)]),30,0.28,8),M.black));
+}
+const shade=new THREE.Group();shade.position.copy(LH);lamp.add(shade);
+const dirL=LT.clone().sub(LH).normalize();shade.quaternion.setFromUnitVectors(V3(0,-1,0),dirL);
+{
+  const prof=[];for(let i=0;i<=24;i++){const t=i/24;prof.push(new THREE.Vector2(1.3+5.2*Math.pow(t,1.6),-t*8.5))}
+  const prof2=prof.map(v=>new THREE.Vector2(v.x-0.09,v.y));
+  const sOut=mesh(new THREE.LatheGeometry(prof,64),std({color:0x2e3a37,metalness:0.6,roughness:0.35,side:THREE.DoubleSide}));shade.add(sOut);
+  const sIn=mesh(new THREE.LatheGeometry(prof2,64),std({color:0xf4f1ea,metalness:0.05,roughness:0.3,side:THREE.DoubleSide,emissive:0xffe6c0,emissiveIntensity:0}),false,false);sIn.userData.noGlow=true;shade.add(sIn);lamp.userData.inner=sIn;
+  const rim=mesh(new THREE.TorusGeometry(6.5,0.12,8,64),M.chrome);rim.rotation.x=PI/2;rim.position.y=-8.5;shade.add(rim);
+  const neck=mesh(new THREE.CylinderGeometry(1.0,1.3,2.2,24),M.lampPaint);neck.position.y=0.9;shade.add(neck);
+  act(sOut,'lamp',null,'台灯（点击开/关）');
+}
+const bulbMat=std({color:0xfff6e8,emissive:0xffd9a0,emissiveIntensity:2,roughness:0.2});
+const bulb=mesh(new THREE.SphereGeometry(2.0,24,16),bulbMat,false,false);bulb.position.y=-4.8;bulb.userData.noGlow=true;shade.add(bulb);
+const spot=new THREE.SpotLight(0xfff0d8,800,0,0.42,0.55,2);spot.position.copy(LH).add(dirL.clone().multiplyScalar(4));spot.target.position.copy(LT);
+spot.castShadow=true;spot.shadow.mapSize.set(1024,1024);spot.shadow.camera.near=1;spot.shadow.camera.far=90;spot.shadow.bias=-0.0006;
+scene.add(spot,spot.target);
+const coneTex=ctex(4,256,g=>{const gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,4,256)},false);
+const coneMat=new THREE.MeshBasicMaterial({color:0xffe2b0,transparent:true,opacity:0.12,alphaMap:coneTex,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+{const a=LH.clone().add(dirL.clone().multiplyScalar(8.3)),len=a.distanceTo(LT)-0.5;
+  const cone=new THREE.Mesh(new THREE.CylinderGeometry(6.3,6.3+len*Math.tan(0.36),len,48,1,true),coneMat);
+  cone.position.copy(a).add(dirL.clone().multiplyScalar(len/2));cone.quaternion.setFromUnitVectors(V3(0,1,0),dirL.clone().negate());cone.userData.noGlow=true;cone.raycast=()=>{};scene.add(cone)}
+const poolMat=new THREE.MeshBasicMaterial({color:0xfff0d0,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,
+  alphaMap:ctex(128,128,g=>{const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#000');g.fillStyle=gr;g.fillRect(0,0,128,128)},false)});
+const pool=new THREE.Mesh(new THREE.CircleGeometry(9,48),poolMat);pool.rotation.x=-PI/2;pool.position.set(LT.x,0.22,LT.z);pool.raycast=()=>{};scene.add(pool);
+
+/* ---------- 器件 ---------- */
+const legMat=M.tin;
+function buildPT(){const g=new THREE.Group();const top=hole(31,'f').add(V3(0,1.05,0));
+  [30,31,32].forEach((c,i)=>{const h=hole(c,'f').add(V3(0,-0.3,0));const p=top.clone().add(V3((i-1)*0.13,-0.02,(i===1?-0.1:0.06)));g.add(cylBetween(h,h.clone().add(V3(0,0.55,0)),0.024,legMat,8));g.add(cylBetween(h.clone().add(V3(0,0.55,0)),p,0.024,legMat,8))});
+  const fl=mesh(new THREE.CylinderGeometry(0.34,0.34,0.07,32),M.nickel);fl.position.copy(top).add(V3(0,0.03,0));g.add(fl);
+  const tab=mesh(new THREE.BoxGeometry(0.1,0.07,0.1),M.nickel);tab.position.copy(top).add(V3(-0.27,0.03,0.22));tab.rotation.y=0.6;g.add(tab);
+  const can=mesh(new THREE.CylinderGeometry(0.28,0.29,0.42,32),M.nickel);can.position.copy(top).add(V3(0,0.28,0));g.add(can);
+  const lens=mesh(new THREE.SphereGeometry(0.17,24,12,0,PI*2,0,PI/2),phys({color:0xeaf4ff,roughness:0.02,metalness:0,clearcoat:1,transparent:true,opacity:0.75}));lens.position.copy(top).add(V3(0,0.49,0));g.add(lens);
+  const die=mesh(new THREE.BoxGeometry(0.12,0.02,0.12),std({color:0x5a4a8a,metalness:0.6,roughness:0.3}));die.position.copy(top).add(V3(0,0.5,0));g.add(die);
+  g.traverse(o=>o.isMesh&&act(o,'view','close','光敏三极管（E 30 列 / B 31 列 / C 32 列）'));return g}
+function buildPIN(){const g=new THREE.Group();const top=hole(31,'f').add(V3(0,0.75,0));
+  [30,32].forEach(c=>{const h=hole(c,'f').add(V3(0,-0.3,0));g.add(cylBetween(h,h.clone().add(V3(0,0.5,0)),0.024,legMat,8));g.add(cylBetween(h.clone().add(V3(0,0.5,0)),top.clone().add(V3((c-31)*0.16,0,0)),0.024,legMat,8))});
+  const body=mesh(new RoundedBoxGeometry(0.62,0.28,0.48,2,0.04),std({color:0x16181c,roughness:0.35}));body.position.copy(top).add(V3(0,0.14,0));g.add(body);
+  const win=mesh(new THREE.BoxGeometry(0.34,0.02,0.3),phys({color:0x6a6fa0,metalness:0.5,roughness:0.05,clearcoat:1}));win.position.copy(top).add(V3(0,0.29,0));g.add(win);
+  const mark=mesh(new THREE.BoxGeometry(0.05,0.02,0.46),std({color:0xdddddd}));mark.position.copy(top).add(V3(0.26,0.29,0));g.add(mark);
+  g.traverse(o=>o.isMesh&&act(o,'view','close','PIN 光电二极管（A 30 列 / K 32 列，白线一侧为阴极）'));return g}
+function buildRes(){const g=new THREE.Group();const a=hole(18,'+'),b=hole(22,'i');
+  const A=a.clone().add(V3(0,0.45,0)),B=b.clone().add(V3(0,0.45,0)),d=B.clone().sub(A).normalize(),mid=A.clone().lerp(B,0.5);
+  const e1=mid.clone().add(d.clone().multiplyScalar(-0.34)),e2=mid.clone().add(d.clone().multiplyScalar(0.34));
+  [[a,A,e1],[b,B,e2]].forEach(([h,u,e])=>{g.add(cylBetween(h.clone().add(V3(0,-0.3,0)),u,0.022,legMat,8));g.add(cylBetween(u,e,0.022,legMat,8))});
+  const bands=ctex(64,256,(gg)=>{gg.fillStyle='#d8c296';gg.fillRect(0,0,64,256);[['#6b3a1a',50],['#111',90],['#c8241a',130],['#c9a23a',200]].forEach(([c,y])=>{gg.fillStyle=c;gg.fillRect(0,y,64,22)})});
+  const body=mesh(new THREE.CylinderGeometry(0.12,0.12,0.6,24),std({map:bands,roughness:0.5}));body.position.copy(mid);body.quaternion.setFromUnitVectors(V3(0,1,0),d);g.add(body);
+  for(const s of [-1,1]){const cap=mesh(new THREE.SphereGeometry(0.135,16,12),std({color:0xd8c296,roughness:0.5}));cap.position.copy(mid).add(d.clone().multiplyScalar(s*0.27));cap.scale.set(1,1,1);g.add(cap)}
+  g.traverse(o=>o.isMesh&&act(o,'view','close','1 kΩ 电阻（棕 黑 红 金）'));return g}
+const pt=buildPT(),pin=buildPIN(),res=buildRes();scene.add(pt,pin,res);
+
+/* ---------- 导线 ---------- */
+scene.updateMatrixWorld(true);
+const EP={'psu+':postP,'psu-':postN,'A.mA':dmmA.userData.jacks.mA,'A.COM':dmmA.userData.jacks.COM,'V.VO':dmmV.userData.jacks.VO,'V.COM':dmmV.userData.jacks.COM};
+const WCOL={red:0xc0170f,black:0x141414,yellow:0xe8b800};
+const wireMat=c=>phys({color:WCOL[c],roughness:0.4,metalness:0,clearcoat:0.35,clearcoatRoughness:0.4});
+function lead(from,to,color,seedv){
+  const g=new THREE.Group();const o=EP[from].userData.tip;
+  const p0=o.getWorldPosition(V3()),n=V3(0,0,1).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion())).normalize();
+  const plugEnd=p0.clone().add(n.clone().multiplyScalar(2.6));
+  g.add(cylBetween(p0.clone().add(n.clone().multiplyScalar(-0.1)),p0.clone().add(n.clone().multiplyScalar(0.5)),0.17,M.nickel,12));
+  g.add(cylBetween(p0.clone().add(n.clone().multiplyScalar(0.45)),plugEnd,0.42,wireMat(color),20,0.36));
+  const top=to.clone().add(V3(0,1.6,0));
+  g.add(cylBetween(to.clone().add(V3(0,-0.25,0)),to.clone().add(V3(0,0.2,0)),0.035,M.tin,8));
+  const hous=mesh(new THREE.BoxGeometry(0.25,1.4,0.25),M.black);hous.position.copy(to).add(V3(0,0.9,0));g.add(hous);
+  const A=plugEnd.clone().add(n.clone().multiplyScalar(1.4)).add(V3(0,-0.6,0));
+  const away=V3(A.x-to.x,0,A.z-to.z).normalize();
+  const B=top.clone().add(V3(0,2.4,0)).add(away.clone().multiplyScalar(2.2));
+  const perp=V3(-(B.z-A.z),0,B.x-A.x).normalize();seed=seedv;const bow=(rnd()-0.5)*7;
+  const pts=[plugEnd,A];
+  for(const t of [0.25,0.45,0.65,0.82]){const P=A.clone().lerp(B,t);const lin=A.y+(B.y-A.y)*t;P.y=Math.max(0.42,lin-Math.sin(PI*Math.min(1,t*1.15))*lin*1.2);P.add(perp.clone().multiplyScalar(Math.sin(PI*t)*bow));pts.push(P)}
+  pts.push(B,top.clone().add(V3(0,0.8,0)),top);
+  const curve=new THREE.CatmullRomCurve3(pts,false,'centripetal');
+  g.add(mesh(new THREE.TubeGeometry(curve,220,0.16,10),wireMat(color)));
+  return g}
+function jumper(h1,h2,color){const g=new THREE.Group();
+  const u=V3(0,0.32,0);const pts=[h1.clone().add(V3(0,0.05,0)),h1.clone().add(u),h1.clone().lerp(h2,0.5).add(V3(0,0.4,0)),h2.clone().add(u),h2.clone().add(V3(0,0.05,0))];
+  g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,false,'catmullrom',0.2),40,0.07,8),wireMat(color)));
+  for(const h of [h1,h2])g.add(cylBetween(h.clone().add(V3(0,-0.25,0)),h.clone().add(V3(0,0.12,0)),0.03,M.tin,8));return g}
+const WDEF={
+ 1:{s1:()=>lead('psu+',hole(4,'+'),'red',11),s2:()=>lead('psu-',hole(5,'-'),'black',12),s4:()=>jumper(hole(30,'j'),hole(30,'-'),'black'),
+    s5:()=>lead('A.mA',hole(12,'+'),'red',13),s6:()=>lead('A.COM',hole(32,'h'),'yellow',14),s7:()=>lead('V.VO',hole(32,'g'),'red',15),s8:()=>lead('V.COM',hole(30,'g'),'black',16)},
+ 2:{s1:p=>p==='rev'?lead('psu+',hole(4,'+'),'red',21):lead('psu-',hole(4,'+'),'black',21),s2:p=>p==='rev'?lead('psu-',hole(5,'-'),'black',22):lead('psu+',hole(5,'-'),'red',22),
+    s5:()=>jumper(hole(30,'j'),hole(30,'-'),'black'),s6:()=>lead('A.mA',hole(22,'h'),'red',23),s7:()=>lead('A.COM',hole(32,'h'),'yellow',24),
+    s8:()=>lead('V.VO',hole(30,'g'),'red',25),s9:()=>lead('V.COM',hole(32,'g'),'black',26)}};
+const WOBJ={1:{},2:{}};const builtPol={};
+function ensureWires(pol){for(const e of [1,2])for(const id in WDEF[e]){
+  const need=e===2&&(id==='s1'||id==='s2')&&builtPol[id]!==pol;
+  if(!WOBJ[e][id]||need){if(WOBJ[e][id]){scene.remove(WOBJ[e][id]);WOBJ[e][id].traverse(o=>o.geometry&&o.geometry.dispose())}
+    const w=WDEF[e][id](pol);w.visible=false;scene.add(w);WOBJ[e][id]=w;if(e===2&&(id==='s1'||id==='s2'))builtPol[id]=pol;
+    w.traverse(o=>o.isMesh&&act(o,'selstep',id,'导线（点击高亮对应接线步骤）'))}}}
+const COMP={1:{s3:pt},2:{s3:pin,s4:res}};
+const OBJ={psu,dmmA,dmmV,lamp,bb:breadboard,pt,pin,res};
+
+/* ---------- 高亮与预览 ---------- */
+const glowing=new Set(),ghosted=new Set();
+function setGlow(group,on){group.traverse(o=>{if(!o.isMesh||o.userData.noGlow||!o.material||Array.isArray(o.material)||!o.material.emissive||o.userData.ghost)return;
+  if(!o.userData.own){o.material=o.material.clone();o.userData.own=true;o.userData.e0=o.material.emissive.clone();o.userData.ei0=o.material.emissiveIntensity}
+  if(on){glowing.add(o);o.material.emissive.setHex(0x1fb6ff);o.material.emissiveIntensity=0.5}else{glowing.delete(o);o.material.emissive.copy(o.userData.e0);o.material.emissiveIntensity=o.userData.ei0}})}
+function setGhost(group,on){group.traverse(o=>{if(!o.isMesh)return;if(on&&!o.userData.ghost){o.userData.real=o.material;o.material=ghostMat;o.userData.ghost=true;o.castShadow=false;ghosted.add(o)}
+  else if(!on&&o.userData.ghost){o.material=o.userData.real;o.userData.ghost=false;o.castShadow=true;ghosted.delete(o)}})}
+
+/* ---------- 同步状态 ---------- */
+const last={};
+function sync(st){
+  ensureWires(st.pol);
+  for(const g of [...glowing])setGlow(g,false);
+  for(const e of [1,2]){
+    for(const id in WOBJ[e]){const w=WOBJ[e][id];setGhost(w,false);w.visible=e===st.exp&&st.wired[e].has(id)}
+    for(const id in COMP[e]){const c=COMP[e][id];setGhost(c,false);c.visible=e===st.exp&&st.wired[e].has(id)}}
+  if(st.sel){st.selObj.forEach(k=>{const o=OBJ[k];if(o&&o.visible)setGlow(o,true)});
+    const w=WOBJ[st.exp][st.sel]||COMP[st.exp][st.sel];
+    if(w){if(st.wired[st.exp].has(st.sel))setGlow(w,true);else{w.visible=true;setGhost(w,true)}}}
+  if(st.ready)setGlow(rocker,true);
+  // 电源
+  rocker.rotation.x=st.power?-0.22:0.22;
+  pwrLed.material.emissiveIntensity=st.power?3:0;
+  ledCV.material.emissiveIntensity=st.power&&!st.cc?3:0;ledCC.material.emissiveIntensity=st.power&&st.cc?3:0;
+  vKnob.rotation.z=-(-135+270*st.vset/10)*PI/180;
+  const li=[0.005,0.01,0.05,0.1,0.5].indexOf(st.ilim);iKnob.rotation.z=-(-135+270*li/4)*PI/180;
+  const vs=st.power?(st.ilimShow?st.vset:st.Vout).toFixed(2).padStart(5,'0'):'',as=st.power?(st.ilimShow?st.ilim:st.Iout).toFixed(3):'';
+  const kV=vs+'|'+st.power,kA=as+'|'+st.power;
+  if(last.V!==kV){drawLED(scrV,vs,'V',st.power,'#ff3220','rgba(255,40,20,0.07)','#170505');last.V=kV}
+  if(last.A!==kA){drawLED(scrA,as,'A',st.power,'#3dff7a','rgba(40,255,110,0.06)','#03140a');last.A=kA}
+  scrV.material.emissiveIntensity=scrA.material.emissiveIntensity=st.power?1.5:0.15;
+  // 万用表
+  for(const [m,k] of [[dmmA,'A'],[dmmV,'V']]){const d=st['dial'+k],str=st['disp'+k],u=st['unit'+k],h=st['hold'+k],bl=st['bl'+k];
+    m.userData.dial.rotation.z=-DANG[d]*PI/180;
+    const key=str+u+h+d;if(last['m'+k]!==key){drawLCD(m.userData.lcd,str||' ',u,h,d!=='OFF');last['m'+k]=key}
+    m.userData.lcd.material.emissiveIntensity=bl&&d!=='OFF'?0.55:0;
+    m.userData.bH.position.z=0.71+(h?-0.1:0)}
+  // 灯
+  const f=st.E/2000;spot.intensity=st.lampOn?60+1100*f:0;bulbMat.emissiveIntensity=st.lampOn&&st.E>0?0.6+5*f:0.02;
+  coneMat.opacity=st.lampOn?0.015+0.12*f:0;lamp.userData.inner.material.emissiveIntensity=st.lampOn?0.6*f:0;poolMat.opacity=st.lampOn?0.05+0.35*f:0;
+  lamp.userData.sw.position.y=LB.y+(st.lampOn?1.95:2.05);
+}
+
+/* ---------- 视角 ---------- */
+const VIEWS={default:[V3(34,58,100),V3(-3,3,-6)],front:[V3(0,34,100),V3(0,7,-6)],top:[V3(-3,165,0.5),V3(-3,0,-4)],
+  close:[V3(5,12.5,24.5),V3(-0.5,1.2,9.2)],meters:[V3(14,20,30),V3(24.5,8,-5)],psu:[V3(-12,16,36),V3(-25,6.5,4)]};
+let tween=null;
+function fly(v){const t=VIEWS[v]||VIEWS.default;tween={p0:camera.position.clone(),t0:controls.target.clone(),p1:t[0].clone(),t1:t[1].clone(),s:performance.now(),d:900}}
+
+/* ---------- 交互：点击与悬停 ---------- */
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),tip=document.getElementById('tip3d');
+let downAt=null,hovered=null;
+function pick(ev){const r=renderer.domElement.getBoundingClientRect();ptr.set((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
+  const hits=ray.intersectObjects(scene.children,true);for(const h of hits){if(!h.object.visible)continue;let o=h.object;let vis=true;for(let p=o;p;p=p.parent)if(!p.visible){vis=false;break}if(!vis)continue;
+    while(o&&!o.userData.act)o=o.parent;return o?o.userData.act:null}return null}
+renderer.domElement.addEventListener('pointerdown',ev=>{downAt=[ev.clientX,ev.clientY]});
+renderer.domElement.addEventListener('pointerup',ev=>{if(!downAt||ev.button!==0)return;const mv=Math.hypot(ev.clientX-downAt[0],ev.clientY-downAt[1]);downAt=null;if(mv>5)return;
+  const a=pick(ev);if(!a)return;const sh=ev.shiftKey?-1:1;
+  switch(a.name){
+    case 'vstep':LAB.act('vstep',0.5*sh);break;case 'ilim':LAB.act('ilim',sh);break;
+    case 'dialA':case 'dialV':LAB.act(a.name,sh);break;
+    case 'selstep':LAB.act('sel',a.arg);break;
+    case 'view':LAB.act('view',a.arg);break;
+    default:LAB.act(a.name,a.arg)}});
+renderer.domElement.addEventListener('pointermove',ev=>{const a=pick(ev);hovered=a;renderer.domElement.style.cursor=a?'pointer':'grab';
+  controls.enableZoom=!(a&&a.name==='vstep');
+  if(a){const r=stage.getBoundingClientRect();tip.textContent=a.tip;tip.style.display='block';tip.style.left=Math.min(ev.clientX-r.left+14,r.width-tip.offsetWidth-6)+'px';tip.style.top=(ev.clientY-r.top+16)+'px'}else tip.style.display='none'});
+renderer.domElement.addEventListener('pointerleave',()=>{tip.style.display='none';controls.enableZoom=true});
+renderer.domElement.addEventListener('wheel',ev=>{if(hovered&&hovered.name==='vstep'){ev.preventDefault();LAB.act('vstep',ev.deltaY<0?0.1:-0.1)}},{passive:false});
+
+/* ---------- 尺寸与循环 ---------- */
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);resize();
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+renderer.setAnimationLoop(now=>{
+  if(tween){const k=Math.min(1,(now-tween.s)/tween.d),e=ease(k);camera.position.lerpVectors(tween.p0,tween.p1,e);controls.target.lerpVectors(tween.t0,tween.t1,e);if(k>=1)tween=null}
+  const p=0.35+0.3*Math.sin(now/180);for(const o of glowing){o.material.emissive.setHex(0x1fb6ff);o.material.emissiveIntensity=p}
+  controls.update();renderer.render(scene,camera)});
+
+window.SCENE={sync,fly,ready:true,camera,controls,scene};
+document.getElementById('load').remove();
+LAB.update();
+}
+</script>
+<script>
+// 3D 引擎加载失败时的提示（例如离线打开）
+setTimeout(()=>{const l=document.getElementById('load');if(l&&!window.SCENE)l.textContent='3D 引擎加载失败：本页需要联网从 jsDelivr 加载 Three.js。右侧控件、读数、曲线和记录表仍可正常使用。'},12000);
+</script>
+</body>
+</html>
