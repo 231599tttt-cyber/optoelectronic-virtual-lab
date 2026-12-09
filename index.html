@@ -64,6 +64,7 @@ body.lc .bench{--lw:44px}body.rc .bench{--rw:44px}
 .shead .r{margin-left:auto;font-size:12px;color:var(--mute)}
 .ic{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:17px;line-height:1;display:grid;place-items:center}
 .ic:hover{background:var(--panel2)}
+.ic.wide{width:auto;margin-left:auto;padding:0 12px;font-size:13px;font-weight:500;white-space:nowrap}
 .rail{display:none;flex-direction:column;align-items:center;gap:10px;width:44px;height:100%;border:0;background:var(--panel);padding:12px 0;color:var(--ink)}
 .rail:hover{background:var(--panel2)}
 .rail .ar{font-size:18px;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center}
@@ -110,7 +111,7 @@ body.lc #left .sbody,body.rc #right .sbody{display:none}
 <main class="bench">
   <aside class="side" id="left">
     <button class="rail" data-tog="left" title="展开接线面板（快捷键 [）"><span class="ar">›</span><span class="vt">电路与接线</span><b class="vt sm" id="railProg"></b></button>
-    <div class="sbody"><div class="shead"><b>电路与接线</b><span class="r">接完可收起</span><button class="ic" data-tog="left" title="收起（快捷键 [）">‹</button></div>
+    <div class="sbody"><div class="shead"><b>电路与接线</b><button class="ic wide" data-tog="left" title="随时收起，点左侧细条展开（快捷键 [）">‹ 收起</button></div>
     <div class="card fold">
       <h3>电路原理图 <span class="r" id="schTitle">实验一</span></h3>
       <svg id="sch" viewBox="0 0 280 175" role="img" aria-label="电路原理图"></svg>
@@ -199,7 +200,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:26px;cursor:pointer}
 </style>
   <aside class="side" id="right">
     <button class="rail" data-tog="right" title="展开仪器面板（快捷键 ]）"><span class="ar">‹</span><span class="vt">仪器控制</span><span class="led" id="railLed"></span><span class="vt sm" id="railRead"></span></button>
-    <div class="sbody"><div class="shead"><b>仪器控制</b><span class="r">点卡片标题可折叠</span><button class="ic" data-tog="right" title="收起（快捷键 ]）">›</button></div>
+    <div class="sbody"><div class="shead"><b>仪器控制</b><button class="ic wide" data-tog="right" title="随时收起，点右侧细条展开（快捷键 ]）">收起 ›</button></div>
     <div class="card fold">
       <h3>直流稳压电源 <span class="r" id="psuState">输出关闭</span></h3>
       <div class="row">
@@ -262,6 +263,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:26px;cursor:pointer}
 .charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 .chartc{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .chartc h2{font-size:16px;line-height:1.3}
+.chd{display:flex;align-items:center;gap:10px}.chd .b{margin-left:auto;flex:none;padding:4px 10px;min-height:30px;font-size:12.5px}
 .chartc .sub{font-size:12.5px;color:var(--mute);margin:2px 0 6px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin-bottom:4px}
 .legend i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
@@ -289,12 +291,12 @@ td .x{border:0;background:transparent;color:var(--red);font-size:15px;padding:0 
 <section class="lower">
   <div class="charts">
     <figure class="chartc">
-      <h2 id="c1t">输出特性 Ic–VCE</h2><p class="sub" id="c1s"></p>
+      <div class="chd"><h2 id="c1t">输出特性 Ic–VCE</h2><button class="b" data-theory>对照理论曲线</button></div><p class="sub" id="c1s"></p>
       <div class="legend" id="lg1"></div>
       <div class="fig"><canvas id="cv1" aria-label="特性曲线一"></canvas><div class="ctip" id="ct1"></div></div>
     </figure>
     <figure class="chartc">
-      <h2 id="c2t">光照特性 Ic–E</h2><p class="sub" id="c2s"></p>
+      <div class="chd"><h2 id="c2t">光照特性 Ic–E</h2><button class="b" data-theory>对照理论曲线</button></div><p class="sub" id="c2s"></p>
       <div class="legend" id="lg2"></div>
       <div class="fig"><canvas id="cv2" aria-label="特性曲线二"></canvas><div class="ctip" id="ct2"></div></div>
     </figure>
@@ -375,7 +377,7 @@ const RAMP=['#f2b45f','#e8913d','#d66e22','#b44f15','#7f340c'];
 const RAMP2=['#7c8a96','#e8913d','#d66e22','#b44f15','#7f340c'];
 
 const mk=()=>({wired:new Set(),vset:5,E:1000,pol:'rev',rec:[]});
-const S={exp:1,power:false,lampOn:true,ilim:0.1,ilimShow:0,sel:null,sweeping:false,
+const S={exp:1,showTheory:false,power:false,lampOn:true,ilim:0.1,ilimShow:0,sel:null,sweeping:false,
  holdA:false,holdV:false,blA:false,blV:false,dispA:'',dispV:'',
  dialA:'A20m',dialV:'V20',ex:{1:mk(),2:mk()}};
 const X=()=>S.ex[S.exp];
@@ -515,37 +517,34 @@ function fillDials(){
 }
 
 /* ---------- 曲线 ---------- */
-const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const cssProbe=document.createElement('i');cssProbe.style.display='none';document.body.appendChild(cssProbe);
+const css=n=>{cssProbe.style.color='var('+n+')';return getComputedStyle(cssProbe).color}; // 解析 light-dark() 成实际颜色
 const CH={1:{},2:{}};
-function theory(){
-  if(S.exp===1){
-    const fam=LEVELS[1].map((E,i)=>({lab:E+' lx',c:RAMP[i],pts:Array.from({length:101},(_,k)=>{const V=k/10;return[V,ptIc(V,E)*1e3]})}));
-    return fam;
-  }
-  return LEVELS[2].map((E,i)=>({lab:E+' lx',c:RAMP2[i],pts:Array.from({length:217},(_,k)=>{const V=-10+k*0.05;return[V,Math.abs(pinId(V,E))]})}));
-}
-let famCache={};
+// 曲线只由“你记录的数据”生成；理论曲线默认隐藏，可点“对照理论曲线”叠加虚线参考
+const colE=(E,e)=>e===2&&E===0?'#7c8a96':RAMP[Math.max(0,Math.min(4,Math.round(E/500)))];
+const groupBy=(a,f)=>{const m=new Map();a.forEach(r=>{const k=f(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r)});return [...m].sort((p,q)=>p[0]-q[0])};
 function chartCfg(){
-  const e=S.exp,x=X(),c=lastC;
-  const base=famCache[e]||(famCache[e]=theory());
-  const extraE=[...new Set(x.rec.map(r=>r.E))].filter(E=>!LEVELS[e].includes(E)&&new Set(x.rec.filter(r=>r.E===E).map(r=>r.v.toFixed(1))).size>=3).sort((a,b)=>a-b).slice(0,4); // 只为“在这个光照下扫过电压”的记录补画模型曲线
-  const fam=base.concat(extraE.map(E=>({lab:E+' lx',c:css('--mute'),dash:true,pts:e===1?Array.from({length:101},(_,k)=>{const V=k/10;return[V,ptIc(V,E)*1e3]}):Array.from({length:217},(_,k)=>{const V=-10+k*0.05;return[V,Math.abs(pinId(V,E))]})})));
-  const opOn=c&&c.flow;
+  const e=S.exp,x=X(),c=lastC,recs=x.rec,opOn=!!(c&&c.flow),th=S.showTheory;
+  const mdl=E=>e===1?Array.from({length:101},(_,k)=>{const V=k/10;return[V,ptIc(V,E)*1e3]}):Array.from({length:217},(_,k)=>{const V=-10+k*0.05;return[V,Math.abs(pinId(V,E))]});
+  const yA=r=>e===1?r.i*1e3:Math.abs(r.i);
+  const gA=groupBy(recs,r=>r.E);
+  const measA=gA.filter(g=>new Set(g[1].map(r=>r.v.toFixed(1))).size>=2).map(([E,rs])=>({E,lab:E+' lx',c:colE(E,e),pts:rs.slice().sort((a,b)=>a.v-b.v).map(r=>[r.v,yA(r)])}));
+  const thA=th?(measA.length?measA.map(g=>g.E):LEVELS[e]).slice(0,8).map(E=>({lab:E+' lx 理论',c:colE(E,e),dash:true,pts:mdl(E)})):[];
   if(e===1){
     const vfix=opOn?c.Vdev:x.vset;
-    const recs=x.rec;
-    return [{xr:[0,10],yr:[0,12],xt:[0,2,4,6,8,10],yt:[0,2,4,6,8,10,12],xl:'VCE (V)',yl:'Ic (mA)',series:fam,labEnd:true,
+    const rb=recs.filter(r=>Math.abs(r.v-vfix)<0.3).sort((a,b)=>a.E-b.E);
+    return [{xr:[0,10],yr:[0,12],xt:[0,2,4,6,8,10],yt:[0,2,4,6,8,10,12],xl:'VCE (V)',yl:'Ic (mA)',series:thA.concat(measA),meas:measA,labEnd:true,empty:!recs.length,
       dots:recs.map(r=>[r.v,r.i*1e3]),op:opOn?[c.Vdev,c.Idev*1e3]:null,fmtY:v=>v.toFixed(3)+' mA',fmtX:v=>'VCE '+v.toFixed(2)+' V'},
-     {xr:[0,2000],yr:[0,12],xt:[0,500,1000,1500,2000],yt:[0,2,4,6,8,10,12],xl:'E (lx)',yl:'Ic (mA)',
-      series:[{lab:'VCE = '+vfix.toFixed(2)+' V',c:'#d66e22',pts:Array.from({length:41},(_,k)=>{const E=k*50;return[E,ptIc(vfix,E)*1e3]})}],
-      dots:recs.filter(r=>Math.abs(r.v-vfix)<0.3).map(r=>[r.E,r.i*1e3]),op:opOn?[c.E,c.Idev*1e3]:null,fmtY:v=>v.toFixed(3)+' mA',fmtX:v=>'E '+v.toFixed(0)+' lx',vfix}];
+     {xr:[0,2000],yr:[0,12],xt:[0,500,1000,1500,2000],yt:[0,2,4,6,8,10,12],xl:'E (lx)',yl:'Ic (mA)',empty:!rb.length,
+      series:(th?[{lab:'理论',c:'#d66e22',dash:true,pts:Array.from({length:41},(_,k)=>{const E=k*50;return[E,ptIc(vfix,E)*1e3]})}]:[]).concat(rb.length>=2?[{lab:'实测',c:'#b44f15',pts:rb.map(r=>[r.E,r.i*1e3])}]:[]),
+      dots:rb.map(r=>[r.E,r.i*1e3]),op:opOn?[c.E,c.Idev*1e3]:null,fmtY:v=>v.toFixed(3)+' mA',fmtX:v=>'E '+v.toFixed(0)+' lx',vfix,nb:rb.length}];
   }
-  const recs=x.rec;
-  return [{xr:[-10,0.8],yr:[-10,-1],log:true,xt:[-10,-8,-6,-4,-2,0,0.8],xl:'偏压 V_AK (V)',yl:'|I| (A，对数)',series:fam,labStart:true,
+  const rb=recs.filter(r=>Math.abs(r.v+5)<0.3).sort((a,b)=>a.E-b.E);
+  return [{xr:[-10,0.8],yr:[-10,-1],log:true,xt:[-10,-8,-6,-4,-2,0,0.8],xl:'偏压 V_AK (V)',yl:'|I| (A，对数)',series:thA.concat(measA),meas:measA,labStart:true,empty:!recs.length,
     dots:recs.map(r=>[r.v,Math.abs(r.i)]),op:opOn?[c.Vdev,Math.abs(c.Idev)]:null,fmtY:v=>fmtA(v),fmtX:v=>'V '+v.toFixed(2)+' V'},
-   {xr:[0,2000],yr:[0,35],xt:[0,500,1000,1500,2000],yt:[0,5,10,15,20,25,30,35],xl:'E (lx)',yl:'|I| (µA)',
-    series:[{lab:'V_AK = −5 V',c:'#d66e22',pts:Array.from({length:41},(_,k)=>{const E=k*50;return[E,Math.abs(pinId(-5,E))*1e6]})}],
-    dots:recs.filter(r=>Math.abs(r.v+5)<0.3).map(r=>[r.E,Math.abs(r.i)*1e6]),op:opOn&&Math.abs(c.Vdev+5)<0.3?[c.E,Math.abs(c.Idev)*1e6]:null,fmtY:v=>v.toFixed(3)+' µA',fmtX:v=>'E '+v.toFixed(0)+' lx'}];
+   {xr:[0,2000],yr:[0,35],xt:[0,500,1000,1500,2000],yt:[0,5,10,15,20,25,30,35],xl:'E (lx)',yl:'|I| (µA)',empty:!rb.length,
+    series:(th?[{lab:'理论',c:'#d66e22',dash:true,pts:Array.from({length:41},(_,k)=>{const E=k*50;return[E,Math.abs(pinId(-5,E))*1e6]})}]:[]).concat(rb.length>=2?[{lab:'实测',c:'#b44f15',pts:rb.map(r=>[r.E,Math.abs(r.i)*1e6])}]:[]),
+    dots:rb.map(r=>[r.E,Math.abs(r.i)*1e6]),op:opOn&&Math.abs(c.Vdev+5)<0.3?[c.E,Math.abs(c.Idev)*1e6]:null,fmtY:v=>v.toFixed(3)+' µA',fmtX:v=>'E '+v.toFixed(0)+' lx',nb:rb.length}];
 }
 const hov={cv1:null,cv2:null};
 function drawChart(cv,o){
@@ -571,7 +570,7 @@ function drawChart(cv,o){
   g.save();g.translate(14,m.t+ph/2);g.rotate(-Math.PI/2);g.textBaseline='middle';g.fillText(o.yl,0,0);g.restore();
   // 曲线
   g.save();g.beginPath();g.rect(m.l,m.t,pw,ph);g.clip();
-  o.series.forEach(s=>{g.strokeStyle=s.c;g.lineWidth=2;g.setLineDash(s.dash?[6,4]:[]);g.beginPath();s.pts.forEach((p,i)=>{const xx=X(p[0]),yy=Y(p[1]);i?g.lineTo(xx,yy):g.moveTo(xx,yy)});g.stroke()});g.setLineDash([]);
+  o.series.forEach(s=>{g.strokeStyle=s.c;g.lineWidth=s.dash?1.4:2.2;g.globalAlpha=s.dash?0.75:1;g.setLineDash(s.dash?[6,4]:[]);g.beginPath();s.pts.forEach((p,i)=>{const xx=X(p[0]),yy=Y(p[1]);i?g.lineTo(xx,yy):g.moveTo(xx,yy)});g.stroke()});g.setLineDash([]);g.globalAlpha=1;
   // 记录点
   o.dots.forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),4.5,0,7);g.fillStyle=ink;g.fill();g.lineWidth=2;g.strokeStyle=panel;g.stroke()});
   // 工作点
@@ -583,8 +582,12 @@ function drawChart(cv,o){
   g.restore();
   // 直接标注
   g.font='11.5px "Noto Sans SC",sans-serif';g.textBaseline='middle';
-  if(o.labEnd){g.textAlign='left';let last=1e9;o.series.map(s=>({s,y:Y(s.pts[s.pts.length-1][1])})).sort((a,b)=>b.y-a.y).forEach(({s,y})=>{if(last-y<13)y=last-13;last=y;g.fillStyle=ink;g.fillText(s.lab,m.l+pw+6,y)})}
-  if(o.labStart){g.textAlign='left';let last=1e9;o.series.map(s=>({s,y:Y(s.pts[6][1])-9})).sort((a,b)=>b.y-a.y).forEach(({s,y})=>{if(last-y<13)y=last-13;last=y;g.fillStyle=ink;g.fillText(s.lab,X(s.pts[6][0])+2,y)})}
+  const LS=o.series.filter(s=>!s.dash);
+  if(o.labEnd){g.textAlign='left';let last=1e9;LS.map(s=>({s,y:Y(s.pts[s.pts.length-1][1])})).sort((a,b)=>b.y-a.y).forEach(({s,y})=>{if(last-y<13)y=last-13;last=y;g.fillStyle=ink;g.fillText(s.lab,m.l+pw+6,y)})}
+  if(o.labStart){g.textAlign='left';let last=1e9;LS.map(s=>({s,y:Y(s.pts[0][1])-9})).sort((a,b)=>b.y-a.y).forEach(({s,y})=>{if(last-y<13)y=last-13;last=y;g.fillStyle=ink;g.fillText(s.lab,X(s.pts[0][0])+4,y)})}
+  if(o.empty){g.textAlign='center';g.textBaseline='middle';const cx=m.l+pw/2,cy=m.t+ph/2;g.fillStyle=panel;g.globalAlpha=.88;g.fillRect(cx-190,cy-34,380,68);g.globalAlpha=1;
+    g.fillStyle=ink;g.font='bold 15px "Noto Sans SC",sans-serif';g.fillText(o.op?'有工作点，但还没记录数据':'还没有测量数据',cx,cy-11);
+    g.fillStyle=mute;g.font='12.5px "Noto Sans SC",sans-serif';g.fillText('接线 → 开电源 → 点“记录数据点”，测到的点会连成曲线',cx,cy+13)}
   CH[cv.id]={o,X,Y,m,pw,ph};
 }
 function hoverTip(cv,tip,ev){
@@ -600,13 +603,15 @@ function hoverTip(cv,tip,ev){
 }
 let chartRaf=0;
 function charts(){if(chartRaf)return;chartRaf=requestAnimationFrame(()=>{chartRaf=0;const [a,b]=chartCfg();drawChart($('#cv1'),a);drawChart($('#cv2'),b);
-  if(S.exp===1){$('#c1t').textContent='输出特性 Ic–VCE（五档光照）';$('#c1s').textContent='固定光照 E，扫 VCC 得到一条曲线；换五档光照得到曲线族。';
-    $('#c2t').textContent='光照特性 Ic–E';$('#c2s').textContent='固定 VCE = '+b.vfix.toFixed(2)+' V（取当前电压），改变光照。只显示 VCE 与之相差 ±0.3 V 以内的记录点。'}
-  else{$('#c1t').textContent='I–V 曲线族（纵轴对数）';$('#c1s').textContent='E = 0 是暗电流（约 1 nA）；有光时反偏区电流≈光电流，几乎不随偏压变。向右的陡升是正向导通。';
-    $('#c2t').textContent='光电流–光强（V_AK = −5 V）';$('#c2s').textContent='固定反偏 −5 V，改变 E。只显示 V_AK 在 −5 ± 0.3 V 以内的记录点。'}
-  const fam=a.series;
-  $('#lg1').innerHTML=fam.map(s=>`<span><i style="background:${s.dash?'repeating-linear-gradient(90deg,'+s.c+' 0 5px,transparent 5px 8px)':s.c}"></i>${s.lab}${s.dash?'（你记录的光照）':''}</span>`).join('')+'<span><i class="dot" style="width:9px;height:9px"></i>记录点</span><span><i class="op" style="width:10px;height:10px"></i>当前工作点</span>';
-  $('#lg2').innerHTML=`<span><i style="background:#d66e22"></i>模型曲线</span><span><i class="dot" style="width:9px;height:9px"></i>记录点</span><span><i class="op" style="width:10px;height:10px"></i>当前工作点</span>`;
+  if(S.exp===1){$('#c1t').textContent='输出特性 Ic–VCE';$('#c1s').textContent='固定光照 E，扫 VCC 记录数据点；同一光照下的点按 VCE 连成一条曲线，换五档光照（400–2000 lx）得到曲线族。';
+    $('#c2t').textContent='光照特性 Ic–E';$('#c2s').textContent='固定 VCE（现在是 '+b.vfix.toFixed(2)+' V，取当前电压），改变光照记录；只用 VCE 与之相差 ±0.3 V 以内的记录点连线（已有 '+b.nb+' 个）。'}
+  else{$('#c1t').textContent='I–V 曲线族（纵轴对数）';$('#c1s').textContent='先暗态（E = 0）扫偏压测暗电流，再在不同光强下扫 −10 V～+0.8 V；同一光照下的点按 V_AK 连成曲线。';
+    $('#c2t').textContent='光电流–光强（V_AK = −5 V）';$('#c2s').textContent='把 V_AK 调到 −5 V，改变光照记录；只用 V_AK 在 −5 ± 0.3 V 以内的记录点连线（已有 '+b.nb+' 个）。'}
+  const tl=S.showTheory?'<span><i style="background:repeating-linear-gradient(90deg,var(--mute) 0 5px,transparent 5px 8px)"></i>虚线 = 理论参考（典型参数模型）</span>':'';
+  const tail='<span><i class="dot" style="width:9px;height:9px"></i>记录点</span><span><i class="op" style="width:10px;height:10px"></i>当前工作点</span>';
+  $('#lg1').innerHTML=(a.meas.length?a.meas.map(s=>`<span><i style="background:${s.c}"></i>${s.lab}（实测）</span>`).join(''):'<span>还没有实测曲线</span>')+tl+tail;
+  $('#lg2').innerHTML=(b.series.some(s=>!s.dash)?'<span><i style="background:#b44f15"></i>实测</span>':'<span>还没有实测曲线</span>')+tl+tail;
+  $$('[data-theory]').forEach(t=>{t.classList.toggle('on',S.showTheory);t.textContent=S.showTheory?'隐藏理论曲线':'对照理论曲线'});
 })}
 ['cv1','cv2'].forEach((id,i)=>{const cv=$('#'+id),tip=$('#ct'+(i+1));
   cv.addEventListener('mousemove',ev=>hoverTip(cv,tip,ev));
@@ -694,7 +699,7 @@ function update(){
   $('#railProg').textContent=nW+'/'+STEPS[e].length;
   $('#railLed').className='led'+(on?' on':'');
   $('#railRead').textContent=on?`A ${S.dispA?S.dispA.trim():'—'} · V ${S.dispV?S.dispV.trim():'—'}`:'电源关';
-  if(x._nW!==undefined&&x._nW<STEPS[e].length&&nW===STEPS[e].length&&!document.body.classList.contains('lc'))toast('接线全部完成！可以点左栏顶部的 ‹ 收起面板，专心看实验台（快捷键 [ ）');
+  if(x._nW!==undefined&&x._nW<STEPS[e].length&&nW===STEPS[e].length&&!document.body.classList.contains('lc'))toast('接线全部完成！想专心看实验台，可点左栏顶部的“‹ 收起”');
   x._nW=nW;
   schematic();renderSteps();charts();
   window.SCENE&&window.SCENE.sync(snapshot());
@@ -790,6 +795,7 @@ $('#dialV').addEventListener('change',e=>act('dialV',e.target.value));
 $('#recBtn').addEventListener('click',()=>record());$('#recBtn2').addEventListener('click',()=>record());
 $('#clrBtn').addEventListener('click',clearRec);$('#clrBtn2').addEventListener('click',clearRec);
 $('#sweepV').addEventListener('click',()=>sweep('V'));$('#sweepE').addEventListener('click',()=>sweep('E'));
+$$('[data-theory]').forEach(t=>t.addEventListener('click',()=>{S.showTheory=!S.showTheory;charts();toast(S.showTheory?'已叠加理论参考曲线（虚线，典型参数模型）：看看你测的点和理论是否吻合':'已隐藏理论曲线，只显示你测到的数据')}));
 $('#csvBtn').addEventListener('click',async()=>{const t=csvText();const box=$('#csvBox');
   try{await navigator.clipboard.writeText(t);toast('CSV 已复制，可直接粘贴到 Excel');box.hidden=true}catch(_){box.hidden=false;box.value=t;box.select();toast('浏览器不允许直接复制，已在下方文本框选中，按 Ctrl+C 复制')}});
 $('#tbl').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){X().rec.splice(+b.dataset.del,1);renderTable();charts();toast('已删除一条记录')}});
